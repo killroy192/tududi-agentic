@@ -30,7 +30,9 @@
     "download": "Descarcă",
     "exitFocusMode": "Ieși din modul de concentrare",
     "searchTimezones": "Caută fusuri orare...",
-    "dismiss": "Respinge"
+    "dismiss": "Respinge",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Tabloul de bord",
@@ -195,7 +197,10 @@
       "dropHere": "Aruncă aici"
     },
     "chaseUp": "Urmărește",
-    "habit": "Obicei"
+    "habit": "Obicei",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Cronologia activităților",

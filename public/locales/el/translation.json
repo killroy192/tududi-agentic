@@ -30,7 +30,9 @@
     "download": "Λήψη",
     "exitFocusMode": "Έξοδος από τη λειτουργία εστίασης",
     "searchTimezones": "Αναζήτηση ζωνών ώρας...",
-    "dismiss": "Απόρριψη"
+    "dismiss": "Απόρριψη",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Πίνακας Ελέγχου",
@@ -577,7 +579,10 @@
       "dropHere": "Αφήστε εδώ"
     },
     "chaseUp": "Επικοινωνία",
-    "habit": "Συνήθεια"
+    "habit": "Συνήθεια",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Χρονοδιάγραμμα Δραστηριότητας",

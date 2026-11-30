@@ -30,7 +30,9 @@
     "download": "İndir",
     "exitFocusMode": "Odak modundan çık",
     "searchTimezones": "Saat dilimlerini ara...",
-    "dismiss": "Kapat"
+    "dismiss": "Kapat",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Gösterge Paneli",
@@ -195,7 +197,10 @@
       "dropHere": "Buraya bırak"
     },
     "chaseUp": "Takip et",
-    "habit": "Alışkanlık"
+    "habit": "Alışkanlık",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Etkinlik Zaman Çizelgesi",

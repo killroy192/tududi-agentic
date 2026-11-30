@@ -239,6 +239,10 @@ const KanbanBoard: React.FC = () => {
         }
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setTasks((prev) => [duplicated, ...prev]);
+    };
+
     const moveTaskToCol = async (task: Task, targetCol: ColKey) => {
         const newStatus = COLUMN_STATUS[targetCol];
         const updatedTask: Task = { ...task, status: newStatus };
@@ -398,6 +402,7 @@ const KanbanBoard: React.FC = () => {
                                                     onTaskUpdate={handleTaskUpdate}
                                                     onTaskCompletionToggle={handleTaskCompletionToggle}
                                                     onTaskDelete={handleTaskDelete}
+                                                    onTaskDuplicate={handleTaskDuplicate}
                                                     projects={projects}
                                                     hideProjectName={false}
                                                     onToggleToday={undefined}

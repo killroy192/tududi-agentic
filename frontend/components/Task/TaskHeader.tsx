@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import {
     CalendarDaysIcon,
@@ -7,6 +7,7 @@ import {
     ListBulletIcon,
     ChevronDownIcon,
     CheckIcon,
+    DocumentDuplicateIcon,
 } from '@heroicons/react/24/outline';
 import { TagIcon, FolderIcon, FireIcon } from '@heroicons/react/24/solid';
 import { useTranslation } from 'react-i18next';
@@ -38,9 +39,10 @@ interface TaskHeaderProps {
     showSubtasks?: boolean;
     hasSubtasks?: boolean;
     onSubtasksToggle?: (e: React.MouseEvent) => void;
-    // Props for edit and delete functionality
+    // Props for edit, delete and duplicate functionality
     onEdit?: (e: React.MouseEvent) => void;
     onDelete?: (e: React.MouseEvent) => void;
+    onDuplicate?: (e: React.MouseEvent) => void;
     isUpcomingView?: boolean;
     onMenuOpenChange?: (isOpen: boolean) => void;
     hideStatusControl?: boolean;
@@ -58,9 +60,10 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
     showSubtasks,
     hasSubtasks,
     onSubtasksToggle,
-    // Props for edit and delete functionality
+    // Props for edit, delete and duplicate functionality
     onEdit: _onEdit,
     onDelete: _onDelete,
+    onDuplicate,
     isUpcomingView = false,
     onMenuOpenChange,
     hideStatusControl = false,
@@ -414,18 +417,27 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
                         )}
                     </div>
                 </div>
-                {!isUpcomingView && !task.habit_mode && !hideStatusControl && onToggleCompletion && (
-                    <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center z-[1]">
-                        <TaskStatusControl
-                            task={task}
-                            onToggleCompletion={onToggleCompletion}
-                            onTaskUpdate={onTaskUpdate}
-                            showMobileVariant={false}
-                            className=""
+                <div className="absolute right-0 top-1/2 -translate-y-1/2 flex items-center gap-1 z-[1]">
+                    {onDuplicate && (
+                        <TaskRowActionsMenu
+                            onDuplicate={onDuplicate}
                             onMenuOpenChange={onMenuOpenChange}
                         />
-                    </div>
-                )}
+                    )}
+                    {!isUpcomingView &&
+                        !task.habit_mode &&
+                        !hideStatusControl &&
+                        onToggleCompletion && (
+                            <TaskStatusControl
+                                task={task}
+                                onToggleCompletion={onToggleCompletion}
+                                onTaskUpdate={onTaskUpdate}
+                                showMobileVariant={false}
+                                className=""
+                                onMenuOpenChange={onMenuOpenChange}
+                            />
+                        )}
+                </div>
             </div>
 
             {/* Mobile view (below md breakpoint) */}
@@ -569,8 +581,14 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
                             )}
                         </div>
 
-                        {onToggleCompletion && (
-                            <div className="mt-2">
+                        <div className="mt-2 flex items-center gap-1">
+                            {onDuplicate && (
+                                <TaskRowActionsMenu
+                                    onDuplicate={onDuplicate}
+                                    onMenuOpenChange={onMenuOpenChange}
+                                />
+                            )}
+                            {onToggleCompletion && (
                                 <TaskStatusControl
                                     task={task}
                                     onToggleCompletion={onToggleCompletion}
@@ -579,11 +597,94 @@ const TaskHeader: React.FC<TaskHeaderProps> = ({
                                     showMobileVariant={false}
                                     onMenuOpenChange={onMenuOpenChange}
                                 />
-                            </div>
-                        )}
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
+        </div>
+    );
+};
+
+interface TaskRowActionsMenuProps {
+    onDuplicate: (e: React.MouseEvent) => void;
+    onMenuOpenChange?: (isOpen: boolean) => void;
+}
+
+const TaskRowActionsMenu: React.FC<TaskRowActionsMenuProps> = ({
+    onDuplicate,
+    onMenuOpenChange,
+}) => {
+    const { t } = useTranslation();
+    const [isOpen, setIsOpen] = useState(false);
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        onMenuOpenChange?.(isOpen);
+    }, [isOpen, onMenuOpenChange]);
+
+    useEffect(() => {
+        if (!isOpen) return;
+
+        const handleClickOutside = (e: MouseEvent) => {
+            if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
+                setIsOpen(false);
+            }
+        };
+
+        const handleEscape = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                setIsOpen(false);
+            }
+        };
+
+        document.addEventListener('mousedown', handleClickOutside);
+        document.addEventListener('keydown', handleEscape);
+        return () => {
+            document.removeEventListener('mousedown', handleClickOutside);
+            document.removeEventListener('keydown', handleEscape);
+        };
+    }, [isOpen]);
+
+    return (
+        <div
+            ref={menuRef}
+            className="relative flex items-center"
+            onClick={(e) => e.stopPropagation()}
+        >
+            <button
+                type="button"
+                className={`w-7 h-7 rounded-full text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-700 dark:hover:text-gray-200 transition-opacity flex items-center justify-center opacity-100 md:opacity-0 md:group-hover:opacity-100 focus:opacity-100 ${
+                    isOpen ? 'md:opacity-100 bg-gray-100 dark:bg-gray-800' : ''
+                }`}
+                onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setIsOpen((open) => !open);
+                }}
+                aria-haspopup="true"
+                aria-expanded={isOpen}
+                aria-label={t('common.moreActions', 'More actions')}
+            >
+                <span className="text-base leading-none">...</span>
+            </button>
+            {isOpen && (
+                <div className="absolute right-0 top-full mt-1 z-30 w-40 rounded-lg shadow-lg bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700">
+                    <button
+                        type="button"
+                        className="w-full text-left px-3 py-2 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg flex items-center gap-2"
+                        onClick={(e) => {
+                            e.preventDefault();
+                            e.stopPropagation();
+                            setIsOpen(false);
+                            onDuplicate(e);
+                        }}
+                    >
+                        <DocumentDuplicateIcon className="h-4 w-4" />
+                        {t('tasks.duplicate', 'Duplicate')}
+                    </button>
+                </div>
+            )}
         </div>
     );
 };

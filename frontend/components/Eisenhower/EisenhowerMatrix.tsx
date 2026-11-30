@@ -127,6 +127,10 @@ const EisenhowerMatrix: React.FC = () => {
         }
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setTasks((prev) => [duplicated, ...prev]);
+    };
+
     const moveTaskToQuadrant = async (task: Task, targetKey: string) => {
         const { important: targetImportant, urgent: targetUrgent } = QUADRANT_AXES[targetKey];
 
@@ -312,6 +316,7 @@ const EisenhowerMatrix: React.FC = () => {
                                         onTaskUpdate={handleTaskUpdate}
                                         onTaskCompletionToggle={handleTaskCompletionToggle}
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         projects={projects}
                                         hideProjectName={false}
                                         onToggleToday={undefined}

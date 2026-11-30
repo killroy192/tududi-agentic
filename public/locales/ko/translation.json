@@ -30,7 +30,9 @@
     "download": "다운로드",
     "exitFocusMode": "포커스 모드 종료",
     "searchTimezones": "시간대 검색...",
-    "dismiss": "해제"
+    "dismiss": "해제",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "대시보드",
@@ -195,7 +197,10 @@
       "dropHere": "여기에 드롭"
     },
     "chaseUp": "추적",
-    "habit": "습관"
+    "habit": "습관",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "활동 타임라인",

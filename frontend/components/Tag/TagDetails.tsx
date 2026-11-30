@@ -337,6 +337,10 @@ const TagDetails: React.FC = () => {
         }
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setTasks((prevTasks) => [duplicated, ...prevTasks]);
+    };
+
     const handleTaskCompletionToggle = (updatedTask: Task) => {
         setTasks((prevTasks) =>
             prevTasks.map((task) =>
@@ -734,6 +738,7 @@ const TagDetails: React.FC = () => {
                                     handleTaskCompletionToggle
                                 }
                                 onTaskDelete={handleTaskDelete}
+                                onTaskDuplicate={handleTaskDuplicate}
                                 projects={projectLookupList}
                                 hideProjectName={false}
                                 onToggleToday={undefined}
@@ -748,6 +753,7 @@ const TagDetails: React.FC = () => {
                                     handleTaskCompletionToggle
                                 }
                                 onTaskDelete={handleTaskDelete}
+                                onTaskDuplicate={handleTaskDuplicate}
                                 projects={projectLookupList}
                                 hideProjectName={false}
                                 onToggleToday={undefined}

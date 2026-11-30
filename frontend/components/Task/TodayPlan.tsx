@@ -11,6 +11,7 @@ interface TodayPlanProps {
     projects: Project[];
     onTaskUpdate: (task: Task) => Promise<void>;
     onTaskDelete: (taskUid: string) => Promise<void>;
+    onTaskDuplicate?: (task: Task) => void;
     onToggleToday?: (taskId: number, task?: Task) => Promise<void>;
     onTaskCompletionToggle?: (task: Task) => void; // New prop
 }
@@ -20,6 +21,7 @@ const TodayPlan: React.FC<TodayPlanProps> = ({
     projects,
     onTaskUpdate,
     onTaskDelete,
+    onTaskDuplicate,
     onToggleToday,
     onTaskCompletionToggle, // Destructure new prop
 }) => {
@@ -79,6 +81,7 @@ const TodayPlan: React.FC<TodayPlanProps> = ({
                 tasks={sortedTasks}
                 onTaskUpdate={onTaskUpdate}
                 onTaskDelete={onTaskDelete}
+                onTaskDuplicate={onTaskDuplicate}
                 projects={projects}
                 onToggleToday={onToggleToday}
                 onTaskCompletionToggle={onTaskCompletionToggle}

@@ -30,7 +30,9 @@
     "download": "Tải xuống",
     "exitFocusMode": "Thoát chế độ tập trung",
     "searchTimezones": "Tìm kiếm múi giờ...",
-    "dismiss": "Bỏ qua"
+    "dismiss": "Bỏ qua",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Bảng điều khiển",
@@ -195,7 +197,10 @@
       "dropHere": "Thả ở đây"
     },
     "chaseUp": "Theo dõi",
-    "habit": "Thói quen"
+    "habit": "Thói quen",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Dòng Thời Gian Hoạt Động",

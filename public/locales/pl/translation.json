@@ -30,7 +30,9 @@
     "download": "Pobierz",
     "exitFocusMode": "Wyjdź z trybu skupienia",
     "searchTimezones": "Szukaj stref czasowych...",
-    "dismiss": "Odrzuć"
+    "dismiss": "Odrzuć",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Panel sterowania",
@@ -195,7 +197,10 @@
       "dropHere": "Upuść tutaj"
     },
     "chaseUp": "Przypomnij",
-    "habit": "Nawyk"
+    "habit": "Nawyk",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Oś czasu aktywności",

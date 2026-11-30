@@ -30,7 +30,9 @@
     "download": "ダウンロード",
     "exitFocusMode": "フォーカスモードを終了",
     "searchTimezones": "タイムゾーンを検索...",
-    "dismiss": "閉じる"
+    "dismiss": "閉じる",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "ダッシュボード",
@@ -195,7 +197,10 @@
       "dropHere": "ここにドロップ"
     },
     "chaseUp": "フォローアップ",
-    "habit": "習慣"
+    "habit": "習慣",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "アクティビティタイムライン",

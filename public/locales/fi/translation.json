@@ -30,7 +30,9 @@
     "download": "Lataa",
     "exitFocusMode": "Poistu keskittymistilasta",
     "searchTimezones": "Etsi aikavyöhykkeitä...",
-    "dismiss": "Hylkää"
+    "dismiss": "Hylkää",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Ohjauspaneeli",
@@ -195,7 +197,10 @@
       "dropHere": "Tiputa tähän"
     },
     "chaseUp": "Seuraa perään",
-    "habit": "Tapa"
+    "habit": "Tapa",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Toiminta-aikajana",

@@ -30,7 +30,9 @@
     "download": "Prenesi",
     "exitFocusMode": "Izhod iz načina osredotočenja",
     "searchTimezones": "Išči časovne pasove...",
-    "dismiss": "Zavrni"
+    "dismiss": "Zavrni",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Nadzorna plošča",
@@ -195,7 +197,10 @@
       "dropHere": "Spusti tukaj"
     },
     "chaseUp": "Sledi",
-    "habit": "Navada"
+    "habit": "Navada",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Časovnica aktivnosti",

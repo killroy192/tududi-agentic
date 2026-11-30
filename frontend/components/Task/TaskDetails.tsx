@@ -9,6 +9,7 @@ import { Area } from '../../entities/Area';
 import {
     updateTask,
     deleteTask,
+    duplicateTask,
     fetchTaskByUid,
     fetchTaskNextIterations,
     fetchSubtasks,
@@ -904,6 +905,39 @@ const TaskDetails: React.FC = () => {
         }
     };
 
+    const handleDuplicate = async () => {
+        if (!task?.uid) return;
+
+        try {
+            const duplicated = await duplicateTask(task.uid);
+            tasksStore.addTask(duplicated);
+            showSuccessToast(
+                <>
+                    {t('tasks.duplicateSuccess', 'Task duplicated')}
+                    {duplicated.uid && (
+                        <>
+                            .{' '}
+                            <button
+                                type="button"
+                                className="underline font-medium"
+                                onClick={() =>
+                                    navigate(`/task/${duplicated.uid}`)
+                                }
+                            >
+                                {t('common.view', 'View')}
+                            </button>
+                        </>
+                    )}
+                </>
+            );
+        } catch (error) {
+            console.error('Error duplicating task:', error);
+            showErrorToast(
+                t('tasks.duplicateError', 'Failed to duplicate task')
+            );
+        }
+    };
+
     const handleDeleteConfirm = async () => {
         if (taskToDelete?.uid) {
             try {
@@ -1248,6 +1282,7 @@ const TaskDetails: React.FC = () => {
                     onStatusUpdate={handleStatusUpdate}
                     onPriorityUpdate={handlePriorityUpdate}
                     onDelete={handleDeleteClick}
+                    onDuplicate={handleDuplicate}
                     getProjectLink={getProjectLink}
                     getTagLink={getTagLink}
                     activePill={activePill}

@@ -30,7 +30,9 @@
     "download": "Изтегляне",
     "exitFocusMode": "Излез от режим на фокус",
     "searchTimezones": "Търсене на часови зони...",
-    "dismiss": "Отхвърли"
+    "dismiss": "Отхвърли",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Табло",
@@ -195,7 +197,10 @@
       "dropHere": "Пуснете тук"
     },
     "chaseUp": "Напомни",
-    "habit": "Навик"
+    "habit": "Навик",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Хронология на активността",

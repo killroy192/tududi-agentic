@@ -30,7 +30,9 @@
     "download": "Завантажити",
     "exitFocusMode": "Вийти з режиму фокусування",
     "searchTimezones": "Шукати часові пояси...",
-    "dismiss": "Відхилити"
+    "dismiss": "Відхилити",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Дашборд",
@@ -195,7 +197,10 @@
       "dropHere": "Перетягніть сюди"
     },
     "chaseUp": "Нагадати",
-    "habit": "Звичка"
+    "habit": "Звичка",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Хронологія Активності",

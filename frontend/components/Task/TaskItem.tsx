@@ -149,7 +149,12 @@ const SubtasksDisplay: React.FC<SubtasksDisplayProps> = ({
         </div>
     );
 };
-import { toggleTaskCompletion, updateTask, fetchSubtasks } from '../../utils/tasksService';
+import {
+    toggleTaskCompletion,
+    updateTask,
+    fetchSubtasks,
+    duplicateTask,
+} from '../../utils/tasksService';
 import { isTaskOverdueInTodayPlan } from '../../utils/dateUtils';
 import { useTranslation } from 'react-i18next';
 import ConfirmDialog from '../Shared/ConfirmDialog';
@@ -160,6 +165,7 @@ interface TaskItemProps {
     onTaskUpdate: (task: Task) => Promise<void>;
     onTaskCompletionToggle?: (task: Task) => void;
     onTaskDelete: (taskUid: string) => void;
+    onTaskDuplicate?: (task: Task) => void;
     projects: Project[];
     hideProjectName?: boolean;
     onToggleToday?: (taskId: number, task?: Task) => Promise<void>;
@@ -176,6 +182,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
     onTaskUpdate,
     onTaskCompletionToggle,
     onTaskDelete,
+    onTaskDuplicate,
     projects,
     hideProjectName = false,
     onToggleToday,
@@ -191,8 +198,9 @@ const TaskItem: React.FC<TaskItemProps> = ({
     const { t } = useTranslation();
     const [projectList, setProjectList] = useState<Project[]>(projects);
     const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
-    const { showErrorToast, showUndoToast } = useToast();
+    const { showErrorToast, showSuccessToast, showUndoToast } = useToast();
     const [isAnimatingOut, setIsAnimatingOut] = useState(false);
+    const [isDuplicating, setIsDuplicating] = useState(false);
 
     // Status menu state
     const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
@@ -309,6 +317,28 @@ const TaskItem: React.FC<TaskItemProps> = ({
                     t('errors.permissionDenied', 'Permission denied')
                 );
             }
+        }
+    };
+
+    const handleDuplicate = async (e: React.MouseEvent) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!task.uid || isDuplicating) return;
+
+        setIsDuplicating(true);
+        try {
+            const duplicated = await duplicateTask(task.uid);
+            showSuccessToast(
+                t('tasks.duplicateSuccess', 'Task duplicated')
+            );
+            onTaskDuplicate?.(duplicated);
+        } catch (error) {
+            console.error('Task duplicate failed:', error);
+            showErrorToast(
+                t('tasks.duplicateError', 'Failed to duplicate task')
+            );
+        } finally {
+            setIsDuplicating(false);
         }
     };
 
@@ -448,6 +478,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
                     }
                     onEdit={handleEdit}
                     onDelete={handleDeleteClick}
+                    onDuplicate={handleDuplicate}
                     isUpcomingView={isUpcomingView}
                     onMenuOpenChange={setIsStatusMenuOpen}
                     hideStatusControl={hideStatusControl}

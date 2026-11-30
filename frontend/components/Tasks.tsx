@@ -442,6 +442,11 @@ const Tasks: React.FC = () => {
         }
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setTasks((prevTasks) => [duplicated, ...prevTasks]);
+        setTotalCount((prevCount) => prevCount + 1);
+    };
+
     const handleTaskDelete = async (taskUid: string) => {
         try {
             const response = await fetch(
@@ -904,6 +909,7 @@ const Tasks: React.FC = () => {
                                                 handleTaskCompletionToggle
                                             }
                                             onTaskDelete={handleTaskDelete}
+                                            onTaskDuplicate={handleTaskDuplicate}
                                             projects={projects}
                                             hideProjectName={false}
                                             onToggleToday={undefined}
@@ -952,6 +958,7 @@ const Tasks: React.FC = () => {
                                             handleTaskCompletionToggle
                                         }
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         projects={projects}
                                         hideProjectName={false}
                                         onToggleToday={undefined}
@@ -967,6 +974,7 @@ const Tasks: React.FC = () => {
                                             handleTaskCompletionToggle
                                         }
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         projects={projects}
                                         onToggleToday={undefined}
                                         showCompletedTasks={showCompleted}

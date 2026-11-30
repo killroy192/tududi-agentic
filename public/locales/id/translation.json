@@ -30,7 +30,9 @@
     "download": "Unduh",
     "exitFocusMode": "Keluar dari mode fokus",
     "searchTimezones": "Cari zona waktu...",
-    "dismiss": "Tutup"
+    "dismiss": "Tutup",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Dasbor",
@@ -195,7 +197,10 @@
       "dropHere": "Jatuhkan di sini"
     },
     "chaseUp": "Tindak Lanjut",
-    "habit": "Kebiasaan"
+    "habit": "Kebiasaan",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Garis Waktu Aktivitas",

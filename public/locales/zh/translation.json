@@ -30,7 +30,9 @@
     "download": "下载",
     "exitFocusMode": "退出专注模式",
     "searchTimezones": "搜索时区...",
-    "dismiss": "关闭"
+    "dismiss": "关闭",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "仪表板",
@@ -195,7 +197,10 @@
       "dropHere": "拖放到这里"
     },
     "chaseUp": "催促",
-    "habit": "习惯"
+    "habit": "习惯",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "活动时间线",

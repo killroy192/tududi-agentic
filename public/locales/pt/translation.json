@@ -30,7 +30,9 @@
     "download": "Baixar",
     "exitFocusMode": "Sair do modo de foco",
     "searchTimezones": "Pesquisar fusos horários...",
-    "dismiss": "Dispensar"
+    "dismiss": "Dispensar",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Painel",
@@ -195,7 +197,10 @@
       "dropHere": "Solte aqui"
     },
     "chaseUp": "Cobrar",
-    "habit": "Hábito"
+    "habit": "Hábito",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Linha do Tempo de Atividades",

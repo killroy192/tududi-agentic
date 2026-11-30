@@ -30,7 +30,9 @@
     "download": "Downloaden",
     "exitFocusMode": "Verlaat de focusmodus",
     "searchTimezones": "Zoek tijdzones...",
-    "dismiss": "Afwijzen"
+    "dismiss": "Afwijzen",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -195,7 +197,10 @@
       "dropHere": "Hier neerzetten"
     },
     "chaseUp": "Opvolgen",
-    "habit": "Gewoonte"
+    "habit": "Gewoonte",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Activiteit Tijdlijn",

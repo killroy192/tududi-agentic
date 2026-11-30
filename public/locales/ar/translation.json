@@ -30,7 +30,9 @@
     "download": "تنزيل",
     "exitFocusMode": "الخروج من وضع التركيز",
     "searchTimezones": "بحث عن المناطق الزمنية...",
-    "dismiss": "إلغاء"
+    "dismiss": "إلغاء",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "لوحة التحكم",
@@ -195,7 +197,10 @@
       "dropHere": "اسحب هنا"
     },
     "chaseUp": "متابعة",
-    "habit": "عادة"
+    "habit": "عادة",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "جدول الأنشطة",

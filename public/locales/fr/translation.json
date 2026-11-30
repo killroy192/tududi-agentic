@@ -30,7 +30,9 @@
     "download": "Télécharger",
     "exitFocusMode": "Quitter le mode focus",
     "searchTimezones": "Rechercher des fuseaux horaires...",
-    "dismiss": "Ignorer"
+    "dismiss": "Ignorer",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Tableau de bord",
@@ -195,7 +197,10 @@
       "dropHere": "Déposez ici"
     },
     "chaseUp": "Relancer",
-    "habit": "Habitude"
+    "habit": "Habitude",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Chronologie d'Activité",

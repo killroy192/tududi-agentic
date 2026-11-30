@@ -72,6 +72,7 @@ const {
 const { getTaskMetrics } = require('./queries/metrics-computation');
 
 const { getSubtasks } = require('./operations/subtasks');
+const { duplicateTask } = require('./operations/duplicate');
 
 const {
     requireTaskReadAccess,
@@ -555,6 +556,36 @@ router.get('/task/:uid', requireTaskReadAccess, async (req, res) => {
         res.status(500).json({ error: 'Internal server error' });
     }
 });
+
+router.post(
+    '/task/:uid/duplicate',
+    requireTaskReadAccess,
+    async (req, res) => {
+        try {
+            const serializedTask = await duplicateTask(
+                req.params.uid,
+                req.currentUser
+            );
+
+            res.set({
+                'Cache-Control': 'no-cache, no-store, must-revalidate',
+                Pragma: 'no-cache',
+                Expires: '0',
+            });
+
+            res.status(201).json(serializedTask);
+        } catch (error) {
+            if (error.status === 404) {
+                return res.status(404).json({ error: 'Task not found.' });
+            }
+            if (error.status === 403) {
+                return res.status(403).json({ error: 'Forbidden' });
+            }
+            logError('Error duplicating task:', error);
+            res.status(500).json({ error: 'Internal server error' });
+        }
+    }
+);
 
 router.patch('/task/:uid', requireTaskWriteAccess, async (req, res) => {
     try {

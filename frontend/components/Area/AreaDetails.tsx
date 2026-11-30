@@ -158,6 +158,11 @@ const AreaDetails: React.FC = () => {
         tasksStore.setTasks(tasksStore.tasks.filter((t: Task) => t.uid !== taskUid));
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setAreaTasks((prev) => [duplicated, ...prev]);
+        tasksStore.addTask(duplicated);
+    };
+
     const handleAreaSave = async (areaData: Partial<Area>) => {
         if (!area?.uid) return;
         const result = await updateArea(area.uid, {
@@ -610,6 +615,7 @@ const AreaDetails: React.FC = () => {
                                     projects={projectsStore.projects}
                                     onTaskUpdate={handleTaskUpdate}
                                     onTaskDelete={handleTaskDelete}
+                                    onTaskDuplicate={handleTaskDuplicate}
                                 />
                             )}
                             {completedTasks.length > 0 && (
@@ -622,6 +628,7 @@ const AreaDetails: React.FC = () => {
                                         projects={projectsStore.projects}
                                         onTaskUpdate={handleTaskUpdate}
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         showCompletedTasks={true}
                                     />
                                 </div>

@@ -363,6 +363,45 @@
 
 /**
  * @swagger
+ * /api/task/{id}/duplicate:
+ *   post:
+ *     summary: Duplicate a task
+ *     description: >
+ *       Creates a separate copy of the task. Copies name, note, priority,
+ *       project, area, tags, assignee and involves. Resets status to not started,
+ *       clears due date, defer-until and reminder, and drops recurrence.
+ *       Subtasks are deep-copied and reset to not started. Attachments,
+ *       habit stats and timeline events are not copied.
+ *     tags: [Tasks]
+ *     security:
+ *       - cookieAuth: []
+ *       - BearerAuth: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Source task ID (integer) or UID (string)
+ *     responses:
+ *       201:
+ *         description: Task duplicated successfully
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Task'
+ *       401:
+ *         description: Unauthorized
+ *       403:
+ *         description: Forbidden - insufficient permissions
+ *       404:
+ *         description: Task not found
+ *       500:
+ *         description: Internal server error
+ */
+
+/**
+ * @swagger
  * /api/task/{id}/subtasks:
  *   get:
  *     summary: Get all subtasks for a parent task

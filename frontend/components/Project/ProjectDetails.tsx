@@ -371,6 +371,10 @@ const ProjectDetails: React.FC = () => {
         setTasks(tasks.filter((task) => task.uid !== taskUid));
     };
 
+    const handleTaskDuplicate = (duplicated: Task) => {
+        setTasks((prev) => [duplicated, ...prev]);
+    };
+
     const handleTaskCompletionToggle = (updatedTask: Task) => {
         if (!updatedTask.id) return;
         setTasks((prev) =>
@@ -1071,6 +1075,7 @@ const ProjectDetails: React.FC = () => {
                                                 handleTaskCompletionToggle
                                             }
                                             onTaskDelete={handleTaskDelete}
+                                            onTaskDuplicate={handleTaskDuplicate}
                                             onToggleToday={undefined}
                                             allProjects={allProjects}
                                             showCompleted={

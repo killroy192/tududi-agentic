@@ -971,6 +971,15 @@ const TasksToday: React.FC = () => {
         [] // Dependencies are now handled by direct state manipulation
     );
 
+    const handleTaskDuplicate = useCallback((duplicated: Task) => {
+        if (!isMounted.current) return;
+        useStore.getState().tasksStore.addTask(duplicated);
+        setMetrics((prev) => ({
+            ...prev,
+            suggested_tasks: [duplicated, ...(prev.suggested_tasks || [])],
+        }));
+    }, []);
+
     const handleTaskDelete = useCallback(
         async (taskUid: string): Promise<void> => {
             if (!isMounted.current) return;
@@ -1596,6 +1605,7 @@ const TasksToday: React.FC = () => {
                                         )}
                                         onTaskUpdate={handleTaskUpdate}
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         projects={localProjects}
                                         onToggleToday={undefined}
                                         onTaskCompletionToggle={
@@ -1691,6 +1701,7 @@ const TasksToday: React.FC = () => {
                                             projects={localProjects}
                                             onTaskUpdate={handleTaskUpdate}
                                             onTaskDelete={handleTaskDelete}
+                                            onTaskDuplicate={handleTaskDuplicate}
                                             onToggleToday={undefined}
                                             onTaskCompletionToggle={
                                                 handleTaskCompletionToggle
@@ -1785,6 +1796,7 @@ const TasksToday: React.FC = () => {
                                         )}
                                         onTaskUpdate={handleTaskUpdate}
                                         onTaskDelete={handleTaskDelete}
+                                        onTaskDuplicate={handleTaskDuplicate}
                                         projects={localProjects}
                                         onToggleToday={undefined}
                                         onTaskCompletionToggle={
@@ -1892,6 +1904,7 @@ const TasksToday: React.FC = () => {
                                         handleTaskCompletionToggle
                                     }
                                     onTaskDelete={handleTaskDelete}
+                                    onTaskDuplicate={handleTaskDuplicate}
                                     projects={localProjects}
                                     onToggleToday={undefined}
                                     showSuggestionChips={true}
@@ -1956,6 +1969,7 @@ const TasksToday: React.FC = () => {
                                                 handleTaskCompletionToggle
                                             }
                                             onTaskDelete={handleTaskDelete}
+                                            onTaskDuplicate={handleTaskDuplicate}
                                             projects={localProjects}
                                             onToggleToday={undefined}
                                             showCompletedTasks={true}

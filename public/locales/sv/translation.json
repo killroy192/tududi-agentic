@@ -30,7 +30,9 @@
     "download": "Ladda ner",
     "exitFocusMode": "Avsluta fokusläge",
     "searchTimezones": "Sök tidszoner...",
-    "dismiss": "Avfärda"
+    "dismiss": "Avfärda",
+    "view": "View",
+    "moreActions": "More actions"
   },
   "sidebar": {
     "dashboard": "Dashboard",
@@ -195,7 +197,10 @@
       "dropHere": "Släpp här"
     },
     "chaseUp": "Följ upp",
-    "habit": "Vana"
+    "habit": "Vana",
+    "duplicate": "Duplicate",
+    "duplicateSuccess": "Task duplicated",
+    "duplicateError": "Failed to duplicate task"
   },
   "timeline": {
     "activityTimeline": "Aktivitetslinje",
