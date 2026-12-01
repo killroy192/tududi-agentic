@@ -78,10 +78,10 @@ const AreaDetails: React.FC = () => {
     const areaUid = uidSlug?.split('-')[0] || '';
 
     useEffect(() => {
-        if (!areasStore.isLoading && areasStore.areas.length === 0) {
+        if (!areasStore.hasLoaded && !areasStore.isLoading) {
             areasStore.loadAreas();
         }
-    }, [areasStore]);
+    }, [areasStore.hasLoaded, areasStore.isLoading]);
 
     useEffect(() => {
         if (!projectsStore.hasLoaded && !projectsStore.isLoading) {
@@ -99,11 +99,11 @@ const AreaDetails: React.FC = () => {
         if (found) {
             setArea(found);
             setIsError(false);
-        } else if (!areasStore.isLoading && areasStore.areas.length > 0) {
+        } else if (areasStore.hasLoaded && !areasStore.isLoading) {
             setIsError(true);
         }
-        setIsLoading(areasStore.isLoading && !found);
-    }, [areaUid, areasStore.areas, areasStore.isLoading]);
+        setIsLoading((!areasStore.hasLoaded || areasStore.isLoading) && !found);
+    }, [areaUid, areasStore.areas, areasStore.isLoading, areasStore.hasLoaded]);
 
     const loadAreaTasks = useCallback(async () => {
         if (!area?.uid) return;
