@@ -27,6 +27,7 @@ import { useStore } from '../../store/useStore';
 import { updateTag, deleteTag } from '../../utils/tagsService';
 import { getApiPath } from '../../config/paths';
 import { getCsrfToken } from '../../utils/csrfService';
+import { toTaskUpdatePayload } from '../../utils/tasksService';
 import { SortOption } from '../Shared/SortFilterButton';
 import IconSortDropdown from '../Shared/IconSortDropdown';
 
@@ -299,7 +300,7 @@ const TagDetails: React.FC = () => {
                         'Content-Type': 'application/json',
                         'x-csrf-token': await getCsrfToken(),
                     },
-                    body: JSON.stringify(updatedTask),
+                    body: JSON.stringify(toTaskUpdatePayload(updatedTask)),
                 }
             );
 

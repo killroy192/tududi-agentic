@@ -10,6 +10,26 @@ const { Op } = require('sequelize');
 const { Task, Project, Tag } = require('../../../models');
 const { validateProjectAccess } = require('../../tasks/utils/validation');
 
+const MCP_EXCLUDED_TASK_FIELDS = ['size', 'can_edit'];
+
+function omitExcludedFields(task) {
+    const result = { ...task };
+    MCP_EXCLUDED_TASK_FIELDS.forEach((field) => delete result[field]);
+    return result;
+}
+
+/**
+ * Removes UI-only fields from a serialized task (and its subtasks) before it
+ * is returned by an MCP tool.
+ */
+function toMcpTask(serializedTask) {
+    const task = omitExcludedFields(serializedTask);
+    if (Array.isArray(task.subtasks)) {
+        task.subtasks = task.subtasks.map(omitExcludedFields);
+    }
+    return task;
+}
+
 /**
  * Helper to find task by ID or UID
  */
@@ -121,10 +141,9 @@ function registerTaskTools(server, context, tools) {
                 order: [['created_at', 'DESC']],
             });
 
-            const serializedTasks = await serializeTasks(
-                tasks,
-                context.user.timezone
-            );
+            const serializedTasks = (
+                await serializeTasks(tasks, context.user.timezone)
+            ).map(toMcpTask);
 
             return {
                 content: [
@@ -170,7 +189,9 @@ function registerTaskTools(server, context, tools) {
                 throw new Error('Access denied');
             }
 
-            const serialized = await serializeTask(task, context.user.timezone);
+            const serialized = toMcpTask(
+                await serializeTask(task, context.user.timezone)
+            );
 
             return {
                 content: [
@@ -259,9 +280,8 @@ function registerTaskTools(server, context, tools) {
                 }
             );
 
-            const serialized = await serializeTask(
-                reloadedTask,
-                context.user.timezone
+            const serialized = toMcpTask(
+                await serializeTask(reloadedTask, context.user.timezone)
             );
 
             return {
@@ -369,9 +389,8 @@ function registerTaskTools(server, context, tools) {
                 }
             );
 
-            const serialized = await serializeTask(
-                reloadedTask,
-                context.user.timezone
+            const serialized = toMcpTask(
+                await serializeTask(reloadedTask, context.user.timezone)
             );
 
             return {
@@ -437,9 +456,8 @@ function registerTaskTools(server, context, tools) {
                 }
             );
 
-            const serialized = await serializeTask(
-                reloadedTask,
-                context.user.timezone
+            const serialized = toMcpTask(
+                await serializeTask(reloadedTask, context.user.timezone)
             );
 
             return {
@@ -573,9 +591,8 @@ function registerTaskTools(server, context, tools) {
                 }
             );
 
-            const serialized = await serializeTask(
-                reloadedSubtask,
-                context.user.timezone
+            const serialized = toMcpTask(
+                await serializeTask(reloadedSubtask, context.user.timezone)
             );
 
             return {

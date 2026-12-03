@@ -43,6 +43,7 @@ const {
     validateParentTaskAccess,
     validateDeferUntilAndDueDate,
     validateAreaAccess,
+    validateTaskSize,
 } = require('./utils/validation');
 const {
     buildTaskAttributes,
@@ -324,8 +325,10 @@ router.get('/tasks', async (req, res) => {
             language || 'en'
         );
 
-        const serializationOptions =
-            type === 'today' ? { preserveOriginalName: true } : {};
+        const serializationOptions = {
+            currentUserId: userId,
+            ...(type === 'today' ? { preserveOriginalName: true } : {}),
+        };
 
         const response = {
             tasks: await serializeTasks(
@@ -337,7 +340,8 @@ router.get('/tasks', async (req, res) => {
 
         const serializedGrouped = await serializeGroupedTasks(
             groupedTasks,
-            timezone
+            timezone,
+            { currentUserId: userId }
         );
         if (serializedGrouped) {
             response.groupedTasks = serializedGrouped;
@@ -422,6 +426,12 @@ router.post('/task', async (req, res) => {
             return res.status(400).json({ error: 'Task name is required.' });
         }
 
+        try {
+            validateTaskSize(req.body);
+        } catch (error) {
+            return res.status(400).json({ error: error.message });
+        }
+
         const timezone = getSafeTimezone(req.currentUser.timezone);
         const taskAttributes = buildTaskAttributes(
             req.body,
@@ -489,6 +499,7 @@ router.post('/task', async (req, res) => {
             logError('Failed to reload created task:', task.id);
             const fallbackTask = {
                 ...task.toJSON(),
+                can_edit: true,
                 tags: [],
                 Project: null,
                 subtasks: [],
@@ -510,7 +521,10 @@ router.post('/task', async (req, res) => {
         const serializedTask = await serializeTask(
             taskWithAssociations,
             req.currentUser.timezone,
-            { skipDisplayNameTransform: true }
+            {
+                skipDisplayNameTransform: true,
+                currentUserId: req.currentUser.id,
+            }
         );
 
         res.set({
@@ -546,7 +560,10 @@ router.get('/task/:uid', requireTaskReadAccess, async (req, res) => {
         const serializedTask = await serializeTask(
             task,
             req.currentUser.timezone,
-            { skipDisplayNameTransform: true }
+            {
+                skipDisplayNameTransform: true,
+                currentUserId: req.currentUser.id,
+            }
         );
 
         res.json(serializedTask);
@@ -580,6 +597,12 @@ router.patch('/task/:uid', requireTaskWriteAccess, async (req, res) => {
         } = req.body;
 
         const tagsData = tags || Tags;
+
+        try {
+            validateTaskSize(req.body);
+        } catch (error) {
+            return res.status(400).json({ error: error.message });
+        }
 
         const task = await taskRepository.findByUid(req.params.uid, {
             include: TASK_INCLUDES_WITH_SUBTASKS,
@@ -896,7 +919,10 @@ router.patch('/task/:uid', requireTaskWriteAccess, async (req, res) => {
         const serializedTask = await serializeTask(
             taskWithAssociations,
             req.currentUser.timezone,
-            { skipDisplayNameTransform: true }
+            {
+                skipDisplayNameTransform: true,
+                currentUserId: req.currentUser.id,
+            }
         );
 
         res.json(serializedTask);

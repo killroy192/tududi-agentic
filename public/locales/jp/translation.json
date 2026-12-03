@@ -1144,7 +1144,19 @@
     "statusUpdated": "ステータスが正常に更新されました",
     "statusUpdateError": "ステータスの更新に失敗しました",
     "updatedAt": "更新日時",
-    "upcoming": "今後"
+    "upcoming": "今後",
+    "size": {
+      "none": "No size",
+      "label": "Size",
+      "ariaLabel": "Task size: {{size}}",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large",
+      "updated": "Size updated",
+      "errorNoAccess": "You can't change this task's size because you don't have access or it no longer exists.",
+      "errorGeneric": "Couldn't update size, try again."
+    }
   },
   "calendar": {
     "month": "月",

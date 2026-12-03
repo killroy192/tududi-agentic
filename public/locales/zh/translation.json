@@ -1018,7 +1018,19 @@
     "statusUpdated": "状态更新成功",
     "statusUpdateError": "更新状态失败",
     "updatedAt": "更新时间",
-    "upcoming": "即将到来"
+    "upcoming": "即将到来",
+    "size": {
+      "none": "No size",
+      "label": "Size",
+      "ariaLabel": "Task size: {{size}}",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large",
+      "updated": "Size updated",
+      "errorNoAccess": "You can't change this task's size because you don't have access or it no longer exists.",
+      "errorGeneric": "Couldn't update size, try again."
+    }
   },
   "projects": {
     "loading": "加载项目中...",

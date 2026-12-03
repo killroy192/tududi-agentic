@@ -10,6 +10,11 @@ export interface Task {
     original_name?: string;
     status: StatusType | number;
     priority?: PriorityType | number;
+    size?: TaskSize | null;
+    // Server-computed display hint; the server enforces permissions on save
+    can_edit?: boolean;
+    // Set on generated future occurrences of recurring tasks in Upcoming
+    is_virtual_occurrence?: boolean;
     due_date?: string;
     defer_until?: string;
     reminder_at?: string;
@@ -67,6 +72,7 @@ export type StatusType =
     | 'cancelled'
     | 'planned';
 export type PriorityType = 'low' | 'medium' | 'high' | null | undefined;
+export type TaskSize = 'S' | 'M' | 'L' | 'XL';
 export type RecurrenceType =
     | 'none'
     | 'daily'

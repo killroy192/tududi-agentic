@@ -1018,7 +1018,19 @@
     "statusUpdated": "Tila päivitetty onnistuneesti",
     "statusUpdateError": "Tilapäivitys epäonnistui",
     "updatedAt": "Päivitetty",
-    "upcoming": "tulossa"
+    "upcoming": "tulossa",
+    "size": {
+      "none": "No size",
+      "label": "Size",
+      "ariaLabel": "Task size: {{size}}",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large",
+      "updated": "Size updated",
+      "errorNoAccess": "You can't change this task's size because you don't have access or it no longer exists.",
+      "errorGeneric": "Couldn't update size, try again."
+    }
   },
   "projects": {
     "loading": "Ladataan projekteja...",

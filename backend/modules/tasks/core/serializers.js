@@ -8,6 +8,10 @@ const {
     getTaskTodayMoveCounts,
 } = require('../taskEventService');
 const taskRepository = require('../repository');
+const {
+    getTaskAccessMap,
+    canWriteAccess,
+} = require('../../../services/permissionsService');
 
 // Sort tags alphabetically by name (case-insensitive)
 function sortTags(tags) {
@@ -15,6 +19,37 @@ function sortTags(tags) {
     return [...tags].sort((a, b) =>
         a.name.toLowerCase().localeCompare(b.name.toLowerCase())
     );
+}
+
+function collectTasksWithSubtasks(tasks) {
+    return tasks.flatMap((task) => [task, ...(task.Subtasks || [])]);
+}
+
+/**
+ * Builds a task id → access level map for the given tasks and their nested
+ * subtasks, using a fixed number of queries regardless of task count.
+ */
+async function buildTaskAccessMap(userId, tasks) {
+    return getTaskAccessMap(userId, collectTasksWithSubtasks(tasks));
+}
+
+/**
+ * Returns the access map to use for serialization: an explicit
+ * `options.accessMap`, one computed for `options.currentUserId`, or null
+ * (in which case `can_edit` is omitted from the output).
+ */
+async function resolveAccessMap(tasks, options) {
+    if (options.accessMap) return options.accessMap;
+    if (options.currentUserId === undefined) return null;
+    return buildTaskAccessMap(options.currentUserId, tasks);
+}
+
+function withCanEdit(serialized, accessMap) {
+    if (!accessMap) return serialized;
+    return {
+        ...serialized,
+        can_edit: canWriteAccess(accessMap.get(serialized.id)),
+    };
 }
 
 async function serializeTask(
@@ -26,6 +61,7 @@ async function serializeTask(
     if (!task) {
         throw new Error('Task is null or undefined');
     }
+    const accessMap = await resolveAccessMap([task], options);
     const taskJson = task.toJSON ? task.toJSON() : task;
 
     const todayMoveCount = taskJson.is_virtual_occurrence
@@ -77,7 +113,7 @@ async function serializeTask(
         recurringParentUid = parentTask?.uid || null;
     }
 
-    return {
+    const serialized = {
         ...taskWithoutSubtasks,
         name: displayName,
         original_name: taskJson.name,
@@ -104,24 +140,29 @@ async function serializeTask(
               }
             : null,
         subtasks: Subtasks
-            ? Subtasks.map((subtask) => ({
-                  ...subtask,
-                  uid: subtask.uid,
-                  tags: sortTags(subtask.Tags),
-                  due_date: processDueDateForResponse(
-                      subtask.due_date,
-                      safeTimezone
-                  ),
-                  defer_until: processDeferUntilForResponse(
-                      subtask.defer_until,
-                      safeTimezone
-                  ),
-                  completed_at: subtask.completed_at
-                      ? subtask.completed_at instanceof Date
-                          ? subtask.completed_at.toISOString()
-                          : new Date(subtask.completed_at).toISOString()
-                      : null,
-              }))
+            ? Subtasks.map((subtask) =>
+                  withCanEdit(
+                      {
+                          ...subtask,
+                          uid: subtask.uid,
+                          tags: sortTags(subtask.Tags),
+                          due_date: processDueDateForResponse(
+                              subtask.due_date,
+                              safeTimezone
+                          ),
+                          defer_until: processDeferUntilForResponse(
+                              subtask.defer_until,
+                              safeTimezone
+                          ),
+                          completed_at: subtask.completed_at
+                              ? subtask.completed_at instanceof Date
+                                  ? subtask.completed_at.toISOString()
+                                  : new Date(subtask.completed_at).toISOString()
+                              : null,
+                      },
+                      accessMap
+                  )
+              )
             : [],
         completed_at: task.completed_at
             ? task.completed_at instanceof Date
@@ -130,6 +171,8 @@ async function serializeTask(
             : null,
         today_move_count: todayMoveCount,
     };
+
+    return withCanEdit(serialized, accessMap);
 }
 
 async function serializeTasks(tasks, userTimezone = 'UTC', options = {}) {
@@ -139,12 +182,40 @@ async function serializeTasks(tasks, userTimezone = 'UTC', options = {}) {
 
     const taskIds = tasks.map((task) => task.id);
     const moveCountMap = await getTaskTodayMoveCounts(taskIds);
+    const accessMap = await resolveAccessMap(tasks, options);
+    const taskOptions = accessMap ? { ...options, accessMap } : options;
 
     return await Promise.all(
         tasks.map((task) =>
-            serializeTask(task, userTimezone, options, moveCountMap)
+            serializeTask(task, userTimezone, taskOptions, moveCountMap)
         )
     );
+}
+
+/**
+ * Serializes several task lists, computing permissions once for all of them.
+ *
+ * @param {Object<string, Array>} listsByKey - key → tasks
+ * @returns {Promise<Object<string, Array>>} key → serialized tasks
+ */
+async function serializeTaskLists(
+    listsByKey,
+    userTimezone = 'UTC',
+    options = {}
+) {
+    const allTasks = Object.values(listsByKey).flat().filter(Boolean);
+    const accessMap = await resolveAccessMap(allTasks, options);
+    const listOptions = accessMap ? { ...options, accessMap } : options;
+
+    const serialized = {};
+    for (const [key, tasks] of Object.entries(listsByKey)) {
+        serialized[key] = await serializeTasks(
+            tasks,
+            userTimezone,
+            listOptions
+        );
+    }
+    return serialized;
 }
 
 async function buildMetricsResponse(metrics) {
@@ -163,6 +234,8 @@ async function buildMetricsResponse(metrics) {
 module.exports = {
     serializeTask,
     serializeTasks,
+    serializeTaskLists,
+    buildTaskAccessMap,
     buildMetricsResponse,
     sortTags,
 };

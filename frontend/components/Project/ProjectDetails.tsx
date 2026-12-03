@@ -31,7 +31,11 @@ import {
     deleteProject,
     fetchProjects,
 } from '../../utils/projectsService';
-import { createTask, deleteTask } from '../../utils/tasksService';
+import {
+    createTask,
+    deleteTask,
+    toTaskUpdatePayload,
+} from '../../utils/tasksService';
 import {
     updateNote,
     deleteNote as apiDeleteNote,
@@ -335,7 +339,7 @@ const ProjectDetails: React.FC = () => {
                 'x-csrf-token': await getCsrfToken(),
             },
             credentials: 'include',
-            body: JSON.stringify(updatedTask),
+            body: JSON.stringify(toTaskUpdatePayload(updatedTask)),
         });
         if (!response.ok) {
             await response.json();

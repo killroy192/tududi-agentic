@@ -1,5 +1,7 @@
 const {
     getAccess,
+    getTaskAccessMap,
+    canWriteAccess,
     getSharedUidsForUser,
     ownershipOrPermissionWhere,
     ACCESS,
@@ -318,6 +320,200 @@ describe('permissionsService', () => {
             // Should have a project_id IN condition
             const projectCondition = conditions.find((c) => c.project_id);
             expect(projectCondition).toBeDefined();
+        });
+    });
+
+    describe('getTaskAccessMap', () => {
+        const share = (userId, resourceType, resourceUid, accessLevel) =>
+            Permission.create({
+                user_id: userId,
+                resource_type: resourceType,
+                resource_uid: resourceUid,
+                access_level: accessLevel,
+                propagation: 'direct',
+                granted_by_user_id: owner.id,
+            });
+
+        const countQueries = async (fn) => {
+            const originalLogging = sequelize.options.logging;
+            let count = 0;
+            sequelize.options.logging = () => {
+                count++;
+            };
+            try {
+                await fn();
+            } finally {
+                sequelize.options.logging = originalLogging;
+            }
+            return count;
+        };
+
+        const buildMatrix = async () => {
+            const ownProject = await Project.create({
+                name: 'Own',
+                user_id: otherUser.id,
+            });
+            const rwProject = await Project.create({
+                name: 'RW',
+                user_id: owner.id,
+            });
+            const roProject = await Project.create({
+                name: 'RO',
+                user_id: owner.id,
+            });
+            await share(otherUser.id, 'project', rwProject.uid, 'rw');
+            await share(otherUser.id, 'project', roProject.uid, 'ro');
+
+            const tasks = {
+                owned: await Task.create({
+                    name: 'owned',
+                    user_id: otherUser.id,
+                }),
+                inOwnedProject: await Task.create({
+                    name: 'in owned project',
+                    user_id: owner.id,
+                    project_id: ownProject.id,
+                }),
+                projectRw: await Task.create({
+                    name: 'project rw',
+                    user_id: owner.id,
+                    project_id: rwProject.id,
+                }),
+                projectRo: await Task.create({
+                    name: 'project ro',
+                    user_id: owner.id,
+                    project_id: roProject.id,
+                }),
+                directRw: await Task.create({
+                    name: 'direct rw',
+                    user_id: owner.id,
+                }),
+                directRo: await Task.create({
+                    name: 'direct ro',
+                    user_id: owner.id,
+                }),
+                projectRoDirectRw: await Task.create({
+                    name: 'project ro + direct rw',
+                    user_id: owner.id,
+                    project_id: roProject.id,
+                }),
+                noAccess: await Task.create({
+                    name: 'no access',
+                    user_id: owner.id,
+                }),
+            };
+            tasks.subtaskOfProjectRw = await Task.create({
+                name: 'subtask',
+                user_id: owner.id,
+                project_id: rwProject.id,
+                parent_task_id: tasks.projectRw.id,
+            });
+
+            await share(otherUser.id, 'task', tasks.directRw.uid, 'rw');
+            await share(otherUser.id, 'task', tasks.directRo.uid, 'ro');
+            await share(
+                otherUser.id,
+                'task',
+                tasks.projectRoDirectRw.uid,
+                'rw'
+            );
+
+            return tasks;
+        };
+
+        it('returns the expected level for every sharing case', async () => {
+            const tasks = await buildMatrix();
+            const map = await getTaskAccessMap(
+                otherUser.id,
+                Object.values(tasks)
+            );
+
+            expect(map.get(tasks.owned.id)).toBe(ACCESS.RW);
+            expect(map.get(tasks.inOwnedProject.id)).toBe(ACCESS.RW);
+            expect(map.get(tasks.projectRw.id)).toBe(ACCESS.RW);
+            expect(map.get(tasks.projectRo.id)).toBe(ACCESS.RO);
+            expect(map.get(tasks.directRw.id)).toBe(ACCESS.RW);
+            expect(map.get(tasks.directRo.id)).toBe(ACCESS.RO);
+            expect(map.get(tasks.projectRoDirectRw.id)).toBe(ACCESS.RO);
+            expect(map.get(tasks.noAccess.id)).toBe(ACCESS.NONE);
+            expect(map.get(tasks.subtaskOfProjectRw.id)).toBe(ACCESS.RW);
+        });
+
+        it('matches getAccess for every task in the matrix', async () => {
+            const tasks = await buildMatrix();
+            const map = await getTaskAccessMap(
+                otherUser.id,
+                Object.values(tasks)
+            );
+
+            for (const task of Object.values(tasks)) {
+                const single = await getAccess(otherUser.id, 'task', task.uid);
+                expect(map.get(task.id)).toBe(single);
+            }
+        });
+
+        it('matches getAccess for an admin user identified the same way', async () => {
+            const tasks = await buildMatrix();
+
+            for (const userKey of [adminUser.id, adminUser.uid]) {
+                const map = await getTaskAccessMap(
+                    userKey,
+                    Object.values(tasks)
+                );
+                for (const task of Object.values(tasks)) {
+                    const single = await getAccess(userKey, 'task', task.uid);
+                    expect(map.get(task.id)).toBe(single);
+                }
+            }
+        });
+
+        it('uses a fixed number of queries regardless of task count', async () => {
+            const matrix = Object.values(await buildMatrix());
+            const matrixCount = await countQueries(() =>
+                getTaskAccessMap(otherUser.id, matrix)
+            );
+
+            const extraProject = await Project.create({
+                name: 'Extra RO',
+                user_id: owner.id,
+            });
+            await share(otherUser.id, 'project', extraProject.uid, 'ro');
+            const extras = [];
+            for (let i = 0; i < 20; i++) {
+                const task = await Task.create({
+                    name: `extra ${i}`,
+                    user_id: owner.id,
+                    project_id: i % 2 === 0 ? extraProject.id : null,
+                });
+                if (i % 2 === 1) {
+                    await share(otherUser.id, 'task', task.uid, 'rw');
+                }
+                extras.push(task);
+            }
+
+            const largeCount = await countQueries(() =>
+                getTaskAccessMap(otherUser.id, [...matrix, ...extras])
+            );
+
+            expect(largeCount).toBe(matrixCount);
+            expect(largeCount).toBeLessThanOrEqual(4);
+        });
+
+        it('returns an empty map for no tasks', async () => {
+            const map = await getTaskAccessMap(otherUser.id, []);
+            expect(map.size).toBe(0);
+        });
+    });
+
+    describe('canWriteAccess', () => {
+        it.each([
+            [ACCESS.RW, true],
+            [ACCESS.ADMIN, true],
+            [ACCESS.RO, false],
+            [ACCESS.NONE, false],
+            [undefined, false],
+        ])('%s → %s', (level, expected) => {
+            expect(canWriteAccess(level)).toBe(expected);
         });
     });
 

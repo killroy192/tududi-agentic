@@ -142,6 +142,29 @@ function validateDeferUntilAndDueDate(
     }
 }
 
+/**
+ * Validates the optional `size` field of a task create/update payload.
+ * An absent key is valid (no change); `null` clears the size; otherwise only
+ * the exact uppercase codes in Task.SIZES are accepted.
+ *
+ * @param {object} body - The request body
+ * @throws {Error} If `size` is present and not null or an allowed code
+ */
+function validateTaskSize(body) {
+    if (!body || !Object.prototype.hasOwnProperty.call(body, 'size')) {
+        return;
+    }
+
+    const { size } = body;
+    if (size === null || Task.SIZES.includes(size)) {
+        return;
+    }
+
+    throw new Error(
+        `Invalid size. Allowed values: ${Task.SIZES.join(', ')}, or null.`
+    );
+}
+
 async function validateAreaAccess(areaIdOrUid, userId) {
     if (!areaIdOrUid || !areaIdOrUid.toString().trim()) {
         return null;
@@ -164,4 +187,5 @@ module.exports = {
     validateParentTaskAccess,
     validateDeferUntilAndDueDate,
     validateAreaAccess,
+    validateTaskSize,
 };

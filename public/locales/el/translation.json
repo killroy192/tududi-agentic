@@ -1013,7 +1013,19 @@
     "statusUpdated": "Η κατάσταση ενημερώθηκε με επιτυχία",
     "statusUpdateError": "Αποτυχία ενημέρωσης κατάστασης",
     "updatedAt": "Ενημερώθηκε στις",
-    "upcoming": "επερχόμενο"
+    "upcoming": "επερχόμενο",
+    "size": {
+      "none": "No size",
+      "label": "Size",
+      "ariaLabel": "Task size: {{size}}",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large",
+      "updated": "Size updated",
+      "errorNoAccess": "You can't change this task's size because you don't have access or it no longer exists.",
+      "errorGeneric": "Couldn't update size, try again."
+    }
   },
   "dateFormats": {
     "long": "EEEE, d MMMM yyyy",

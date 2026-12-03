@@ -9,13 +9,19 @@ import { Page, expect, Locator } from '@playwright/test';
  * Login to the application
  * Each test remains autonomous - this is just a shared login flow
  */
-export async function login(page: Page, baseURL: string | undefined): Promise<string> {
+export async function login(
+    page: Page,
+    baseURL: string | undefined,
+    credentials?: { email: string; password: string }
+): Promise<string> {
     const appUrl = baseURL ?? process.env.APP_URL ?? 'http://localhost:8080';
 
     await page.goto(appUrl + '/login');
 
-    const email = process.env.E2E_EMAIL || 'test@tududi.com';
-    const password = process.env.E2E_PASSWORD || 'password123';
+    const email =
+        credentials?.email ?? (process.env.E2E_EMAIL || 'test@tududi.com');
+    const password =
+        credentials?.password ?? (process.env.E2E_PASSWORD || 'password123');
 
     await page.getByLabel('Email').fill(email);
     await page.getByLabel('Password').fill(password);

@@ -148,6 +148,11 @@
  *                 type: string
  *                 enum: [low, medium, high]
  *                 description: Task priority
+ *               size:
+ *                 type: string
+ *                 enum: [S, M, L, XL]
+ *                 nullable: true
+ *                 description: Optional effort estimate. Omitted or null leaves the task unset. Any other value returns 400 and nothing is saved.
  *               status:
  *                 type: string
  *                 enum: [pending, completed, archived]
@@ -271,6 +276,11 @@
  *                 type: string
  *                 enum: [low, medium, high]
  *                 description: Task priority
+ *               size:
+ *                 type: string
+ *                 enum: [S, M, L, XL]
+ *                 nullable: true
+ *                 description: Effort estimate. Omit to leave unchanged, null to clear. Any other value returns 400 and nothing in the request is saved.
  *               status:
  *                 type: string
  *                 enum: [pending, completed, archived]

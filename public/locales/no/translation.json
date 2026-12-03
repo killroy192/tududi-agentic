@@ -1019,7 +1019,19 @@
     "statusUpdated": "Status oppdatert med suksess",
     "statusUpdateError": "Feil ved oppdatering av status",
     "updatedAt": "Oppdatert kl",
-    "upcoming": "kommende"
+    "upcoming": "kommende",
+    "size": {
+      "none": "No size",
+      "label": "Size",
+      "ariaLabel": "Task size: {{size}}",
+      "small": "Small",
+      "medium": "Medium",
+      "large": "Large",
+      "extraLarge": "Extra large",
+      "updated": "Size updated",
+      "errorNoAccess": "You can't change this task's size because you don't have access or it no longer exists.",
+      "errorGeneric": "Couldn't update size, try again."
+    }
   },
   "projects": {
     "loading": "Laster prosjekter...",

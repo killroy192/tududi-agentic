@@ -164,6 +164,7 @@ function buildTaskAttributes(body, userId, timezone, isUpdate = false) {
                 ? body.recurrence_week_of_month
                 : null,
         completion_based: body.completion_based || false,
+        size: body.size !== undefined ? body.size : null,
     };
 
     if (!isUpdate) {
@@ -270,6 +271,10 @@ function buildUpdateAttributes(body, task, timezone) {
 
     if (body.involves !== undefined) {
         attrs.involves = Array.isArray(body.involves) ? body.involves : [];
+    }
+
+    if (body.size !== undefined) {
+        attrs.size = body.size;
     }
 
     return attrs;

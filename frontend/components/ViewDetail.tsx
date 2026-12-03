@@ -30,6 +30,7 @@ import { SortOption } from './Shared/SortFilterButton';
 import IconSortDropdown from './Shared/IconSortDropdown';
 import { useStore } from '../store/useStore';
 import { getCsrfToken } from '../utils/csrfService';
+import { toTaskUpdatePayload } from '../utils/tasksService';
 
 interface View {
     id: number;
@@ -506,7 +507,7 @@ const ViewDetail: React.FC = () => {
                         'Content-Type': 'application/json',
                         'x-csrf-token': await getCsrfToken(),
                     },
-                    body: JSON.stringify(updatedTask),
+                    body: JSON.stringify(toTaskUpdatePayload(updatedTask)),
                 }
             );
 

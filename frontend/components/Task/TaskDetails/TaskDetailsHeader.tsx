@@ -18,6 +18,8 @@ import BackButton from '../../Shared/BackButton';
 import { formatDateTime } from '../../../utils/dateUtils';
 import TaskStatusControl from '../TaskStatusControl';
 import { getStatusValue } from '../../../constants/taskStatus';
+import TaskSizeControl from '../../Shared/TaskSizeControl';
+import { useTaskSizeUpdate } from '../../../hooks/useTaskSizeUpdate';
 
 interface TaskDetailsHeaderProps {
     task: Task;
@@ -74,6 +76,11 @@ const TaskDetailsHeader: React.FC<TaskDetailsHeaderProps> = ({
     const actionsMenuRef = useRef<HTMLDivElement>(null);
     const actionsMenuDropdownRef = useRef<HTMLDivElement>(null);
     const priorityDropdownRef = useRef<HTMLDivElement>(null);
+    const {
+        size: confirmedSize,
+        isSaving: isSavingSize,
+        handleSizeChange,
+    } = useTaskSizeUpdate({ taskUid: task.uid, size: task.size ?? null });
 
     useEffect(() => {
         setEditedTitle(task.name);
@@ -485,6 +492,19 @@ const TaskDetailsHeader: React.FC<TaskDetailsHeaderProps> = ({
                                                 </div>
                                             )}
                                         </div>
+
+                                        {!task.habit_mode && (
+                                            <TaskSizeControl
+                                                value={confirmedSize}
+                                                isEditable={
+                                                    task.can_edit !== false
+                                                }
+                                                isSaving={isSavingSize}
+                                                onChange={handleSizeChange}
+                                                variant="button"
+                                                testIdSuffix="-details"
+                                            />
+                                        )}
 
                                         {/* Past Due Badge - Right of priority button */}
                                         {showPastDueBadge && (

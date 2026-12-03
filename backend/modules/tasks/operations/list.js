@@ -1,5 +1,5 @@
 const { groupTasksByDay } = require('./grouping');
-const { serializeTasks } = require('../core/serializers');
+const { serializeTaskLists } = require('../core/serializers');
 const { computeTaskMetrics } = require('../queries/metrics-computation');
 
 async function handleRecurringTasks(userId, queryType) {
@@ -31,14 +31,10 @@ async function buildGroupedTasks(
     );
 }
 
-async function serializeGroupedTasks(groupedTasks, timezone) {
+async function serializeGroupedTasks(groupedTasks, timezone, options = {}) {
     if (!groupedTasks) return null;
 
-    const serialized = {};
-    for (const [groupName, groupTasks] of Object.entries(groupedTasks)) {
-        serialized[groupName] = await serializeTasks(groupTasks, timezone);
-    }
-    return serialized;
+    return serializeTaskLists(groupedTasks, timezone, options);
 }
 
 async function addDashboardLists(
@@ -64,17 +60,18 @@ async function addDashboardLists(
         'tasks_completed_today',
     ];
 
-    const serializedLists = {};
-
+    const listsByKey = {};
     for (const key of listKeys) {
         const metricsKey =
             key === 'tasks_today_plan' ? 'today_plan_tasks' : key;
-        serializedLists[key] = await serializeTasks(
-            metricsData[metricsKey],
-            timezone,
-            serializationOptions
-        );
+        listsByKey[key] = metricsData[metricsKey];
     }
+
+    const serializedLists = await serializeTaskLists(
+        listsByKey,
+        timezone,
+        serializationOptions
+    );
 
     Object.assign(response, serializedLists);
     response.dashboard_lists = serializedLists;

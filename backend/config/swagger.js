@@ -90,6 +90,19 @@ const options = {
                             enum: ['low', 'medium', 'high'],
                             description: 'Task priority',
                         },
+                        size: {
+                            type: 'string',
+                            enum: ['S', 'M', 'L', 'XL'],
+                            nullable: true,
+                            description:
+                                'Relative effort estimate (T-shirt size); null when unset',
+                        },
+                        can_edit: {
+                            type: 'boolean',
+                            readOnly: true,
+                            description:
+                                'Whether the current user can edit this task (display hint only; the server enforces permissions)',
+                        },
                         due_date: {
                             type: 'string',
                             format: 'date-time',

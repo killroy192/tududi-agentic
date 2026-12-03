@@ -1,6 +1,8 @@
 const { DataTypes } = require('sequelize');
 const { uid } = require('../utils/uid');
 
+const TASK_SIZES = ['S', 'M', 'L', 'XL'];
+
 module.exports = (sequelize) => {
     const Task = sequelize.define(
         'Task',
@@ -39,6 +41,14 @@ module.exports = (sequelize) => {
                 validate: {
                     min: 0,
                     max: 2,
+                },
+            },
+            size: {
+                type: DataTypes.STRING(2),
+                allowNull: true,
+                defaultValue: null,
+                validate: {
+                    isIn: [TASK_SIZES],
                 },
             },
             status: {
@@ -314,6 +324,8 @@ module.exports = (sequelize) => {
         MEDIUM: 1,
         HIGH: 2,
     };
+
+    Task.SIZES = TASK_SIZES;
 
     Task.STATUS = {
         NOT_STARTED: 0,

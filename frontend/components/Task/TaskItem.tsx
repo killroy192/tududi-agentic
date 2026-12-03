@@ -5,6 +5,8 @@ import { Project } from '../../entities/Project';
 import TaskHeader from './TaskHeader';
 import { useToast } from '../Shared/ToastContext';
 import TaskPriorityIcon from '../Shared/Icons/TaskPriorityIcon';
+import TaskSizeControl from '../Shared/TaskSizeControl';
+import { useTaskSizeUpdate } from '../../hooks/useTaskSizeUpdate';
 import { isTaskCompleted } from '../../constants/taskStatus';
 import {
     ExclamationTriangleIcon,
@@ -196,6 +198,25 @@ const TaskItem: React.FC<TaskItemProps> = ({
 
     // Status menu state
     const [isStatusMenuOpen, setIsStatusMenuOpen] = useState(false);
+
+    const {
+        size: confirmedSize,
+        isSaving: isSavingSize,
+        handleSizeChange,
+    } = useTaskSizeUpdate({ taskUid: task.uid, size: task.size ?? null });
+    const isSizeEditable =
+        task.can_edit !== false && !task.is_virtual_occurrence;
+    const renderSizeControl = task.habit_mode
+        ? undefined
+        : (testIdSuffix: string) => (
+              <TaskSizeControl
+                  value={confirmedSize}
+                  isEditable={isSizeEditable}
+                  isSaving={isSavingSize}
+                  onChange={handleSizeChange}
+                  testIdSuffix={testIdSuffix}
+              />
+          );
 
     // Subtasks state
     const [subtasks, setSubtasks] = useState<Task[]>([]);
@@ -452,6 +473,7 @@ const TaskItem: React.FC<TaskItemProps> = ({
                     onMenuOpenChange={setIsStatusMenuOpen}
                     hideStatusControl={hideStatusControl}
                     isKanbanView={isKanbanView}
+                    renderSizeControl={renderSizeControl}
                 />
 
                 {/* Progress bar at bottom of parent task */}

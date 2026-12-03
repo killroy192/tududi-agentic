@@ -499,6 +499,8 @@ const TaskDetails: React.FC = () => {
         setEditedDeferUntil(task?.defer_until || '');
     };
 
+    const revalidatedUidRef = useRef<string | null>(null);
+
     useEffect(() => {
         const fetchTaskData = async () => {
             if (!uid) {
@@ -508,6 +510,7 @@ const TaskDetails: React.FC = () => {
             }
 
             if (!task) {
+                revalidatedUidRef.current = uid;
                 try {
                     setLoading(true);
                     const fetchedTask = await fetchTaskByUid(uid);
@@ -517,6 +520,21 @@ const TaskDetails: React.FC = () => {
                     console.error('Error fetching task:', fetchError);
                 } finally {
                     setLoading(false);
+                }
+                return;
+            }
+
+            // A cached copy may be stale (e.g. changed in another view):
+            // show it immediately, then replace it with the server version.
+            if (revalidatedUidRef.current !== uid) {
+                revalidatedUidRef.current = uid;
+                try {
+                    const freshTask = await fetchTaskByUid(uid);
+                    useStore
+                        .getState()
+                        .tasksStore.updateTaskInStore(freshTask);
+                } catch (revalidateError) {
+                    console.error('Error revalidating task:', revalidateError);
                 }
             }
         };

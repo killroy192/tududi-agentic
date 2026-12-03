@@ -468,6 +468,79 @@ describe('MCP Tools Integration', () => {
                 expect(content.in_progress_tasks).toBeDefined();
             });
         });
+
+        describe('size exclusion', () => {
+            const expectNoUiFields = (task) => {
+                expect(task).not.toHaveProperty('size');
+                expect(task).not.toHaveProperty('can_edit');
+                (task.subtasks || []).forEach((subtask) => {
+                    expect(subtask).not.toHaveProperty('size');
+                    expect(subtask).not.toHaveProperty('can_edit');
+                });
+            };
+
+            it('omits size and can_edit from every task tool output', async () => {
+                const task = await Task.create({
+                    user_id: user.id,
+                    name: 'Sized Task',
+                    status: 0,
+                    size: 'L',
+                });
+                await Task.create({
+                    user_id: user.id,
+                    name: 'Sized Subtask',
+                    parent_task_id: task.id,
+                    size: 'S',
+                });
+
+                const list = getToolContent(
+                    await callMcpTool(apiTokenValue, 'list_tasks', {})
+                ).content;
+                expect(list.tasks.length).toBeGreaterThan(0);
+                list.tasks.forEach(expectNoUiFields);
+
+                const details = getToolContent(
+                    await callMcpTool(apiTokenValue, 'get_task', {
+                        id: task.uid,
+                    })
+                ).content;
+                expect(details.subtasks.length).toBe(1);
+                expectNoUiFields(details);
+
+                const created = getToolContent(
+                    await callMcpTool(apiTokenValue, 'create_task', {
+                        name: 'Created via MCP',
+                    })
+                ).content;
+                expectNoUiFields(created.task);
+
+                const updated = getToolContent(
+                    await callMcpTool(apiTokenValue, 'update_task', {
+                        id: task.uid,
+                        name: 'Renamed via MCP',
+                    })
+                ).content;
+                expectNoUiFields(updated.task);
+
+                const completed = getToolContent(
+                    await callMcpTool(apiTokenValue, 'complete_task', {
+                        id: task.uid,
+                    })
+                ).content;
+                expectNoUiFields(completed.task);
+
+                const subtask = getToolContent(
+                    await callMcpTool(apiTokenValue, 'add_subtask', {
+                        parent_id: task.uid,
+                        name: 'New subtask',
+                    })
+                ).content;
+                expectNoUiFields(subtask.subtask);
+
+                await task.reload();
+                expect(task.size).toBe('L');
+            });
+        });
     });
 
     describe('Project Tools', () => {

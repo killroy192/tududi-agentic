@@ -7,6 +7,7 @@ import { Task } from '../../entities/Task';
 import { Project } from '../../entities/Project';
 import TaskItem from '../Task/TaskItem';
 import { getCsrfToken } from '../../utils/csrfService';
+import { toTaskUpdatePayload } from '../../utils/tasksService';
 
 const URGENT_TAG = 'urgent';
 
@@ -94,7 +95,7 @@ const EisenhowerMatrix: React.FC = () => {
                     'Content-Type': 'application/json',
                     'x-csrf-token': await getCsrfToken(),
                 },
-                body: JSON.stringify(updatedTask),
+                body: JSON.stringify(toTaskUpdatePayload(updatedTask)),
             });
             if (res.ok) {
                 const saved = await res.json();

@@ -1,5 +1,5 @@
 import { Metrics } from '../entities/Metrics';
-import { Task } from '../entities/Task';
+import { Task, TaskSize } from '../entities/Task';
 import {
     handleAuthResponse,
     getDefaultHeaders,
@@ -88,13 +88,42 @@ export const createTask = async (taskData: Task): Promise<Task> => {
     return await response.json();
 };
 
+/** Error from a task request that keeps the HTTP status (absent on network failure). */
+export class TaskRequestError extends Error {
+    status?: number;
+
+    constructor(message: string, status?: number) {
+        super(message);
+        this.name = 'TaskRequestError';
+        this.status = status;
+    }
+}
+
+/**
+ * Builds a PATCH payload from a (possibly stale) local task copy.
+ * `size` is only ever changed through `updateTaskSize`, and `can_edit` is a
+ * read-only server hint, so both are dropped.
+ */
+export const toTaskUpdatePayload = (
+    taskData: Partial<Task>
+): Partial<Task> => {
+    const {
+        size: _size,
+        can_edit: _canEdit,
+        ...payload
+    } = taskData;
+    void _size;
+    void _canEdit;
+    return payload;
+};
+
 export const updateTask = async (
     taskUid: string,
     taskData: Partial<Task>
 ): Promise<Task> => {
     // Use original_name to prevent display name (e.g. "Monthly", "Daily")
     // from overwriting the real task name in the database
-    const payload = { ...taskData };
+    const payload = toTaskUpdatePayload(taskData);
     if (payload.original_name && payload.name !== undefined) {
         payload.name = payload.original_name;
     }
@@ -110,6 +139,35 @@ export const updateTask = async (
     );
 
     await handleAuthResponse(response, 'Failed to update task.');
+    return await response.json();
+};
+
+/**
+ * Saves only the task's size. Throws a `TaskRequestError` carrying the HTTP
+ * status on failure so callers can tell "no access / gone" from other errors.
+ */
+export const updateTaskSize = async (
+    taskUid: string,
+    size: TaskSize | null
+): Promise<Task> => {
+    const response = await fetch(
+        getApiPath(`task/${encodeURIComponent(taskUid)}`),
+        {
+            method: 'PATCH',
+            credentials: 'include',
+            headers: await getPostHeadersWithCsrf(),
+            body: JSON.stringify({ size }),
+        }
+    );
+
+    if (!response.ok && response.status !== 401) {
+        throw new TaskRequestError(
+            'Failed to update task size.',
+            response.status
+        );
+    }
+
+    await handleAuthResponse(response, 'Failed to update task size.');
     return await response.json();
 };
 

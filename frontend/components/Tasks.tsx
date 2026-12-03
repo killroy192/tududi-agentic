@@ -7,7 +7,11 @@ import NewTask from './Task/NewTask';
 import { Task } from '../entities/Task';
 import { getTitleAndIcon } from './Task/getTitleAndIcon';
 import { getDescription } from './Task/getDescription';
-import { createTask, GroupedTasks } from '../utils/tasksService';
+import {
+    createTask,
+    GroupedTasks,
+    toTaskUpdatePayload,
+} from '../utils/tasksService';
 import { useStore } from '../store/useStore';
 import { useToast } from './Shared/ToastContext';
 import { SortOption } from './Shared/SortFilterButton';
@@ -387,7 +391,7 @@ const Tasks: React.FC = () => {
                         'Content-Type': 'application/json',
                         'x-csrf-token': await getCsrfToken(),
                     },
-                    body: JSON.stringify(updatedTask),
+                    body: JSON.stringify(toTaskUpdatePayload(updatedTask)),
                 }
             );
 

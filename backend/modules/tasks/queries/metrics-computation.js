@@ -297,34 +297,23 @@ async function getTaskMetrics(userId, timezone) {
     const metrics = await computeTaskMetrics(userId, timezone);
     const {
         buildMetricsResponse,
-        serializeTasks,
+        serializeTaskLists,
     } = require('../core/serializers');
 
     const response = await buildMetricsResponse(metrics);
 
-    const serializedLists = {
-        tasks_in_progress: await serializeTasks(
-            metrics.tasks_in_progress,
-            timezone
-        ),
-        tasks_today_plan: await serializeTasks(
-            metrics.today_plan_tasks,
-            timezone
-        ),
-        tasks_due_today: await serializeTasks(
-            metrics.tasks_due_today,
-            timezone
-        ),
-        tasks_overdue: await serializeTasks(metrics.tasks_overdue, timezone),
-        suggested_tasks: await serializeTasks(
-            metrics.suggested_tasks,
-            timezone
-        ),
-        tasks_completed_today: await serializeTasks(
-            metrics.tasks_completed_today,
-            timezone
-        ),
-    };
+    const serializedLists = await serializeTaskLists(
+        {
+            tasks_in_progress: metrics.tasks_in_progress,
+            tasks_today_plan: metrics.today_plan_tasks,
+            tasks_due_today: metrics.tasks_due_today,
+            tasks_overdue: metrics.tasks_overdue,
+            suggested_tasks: metrics.suggested_tasks,
+            tasks_completed_today: metrics.tasks_completed_today,
+        },
+        timezone,
+        { currentUserId: userId }
+    );
 
     Object.assign(response, serializedLists);
     response.dashboard_lists = serializedLists;

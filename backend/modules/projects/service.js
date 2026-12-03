@@ -6,7 +6,7 @@ const { validateUid, validateName, formatDate } = require('./validation');
 const { NotFoundError, ValidationError } = require('../../shared/errors');
 const { validateTagName } = require('../tags/tagsService');
 const permissionsService = require('../../services/permissionsService');
-const { sortTags } = require('../tasks/core/serializers');
+const { sortTags, buildTaskAccessMap } = require('../tasks/core/serializers');
 const {
     getSafeTimezone,
     processDueDateForResponse,
@@ -185,7 +185,7 @@ class ProjectsService {
     /**
      * Get project by UID.
      */
-    async getByUid(uid, userTimezone) {
+    async getByUid(uid, userTimezone, userId) {
         const validatedUid = validateUid(uid);
         const project =
             await projectsRepository.findByUidWithIncludes(validatedUid);
@@ -197,13 +197,27 @@ class ProjectsService {
         const safeTimezone = getSafeTimezone(userTimezone);
         const projectJson = project.toJSON();
 
+        const accessMap =
+            userId !== undefined && projectJson.Tasks
+                ? await buildTaskAccessMap(userId, projectJson.Tasks)
+                : null;
+        const withCanEdit = (task) =>
+            accessMap
+                ? {
+                      ...task,
+                      can_edit: permissionsService.canWriteAccess(
+                          accessMap.get(task.id)
+                      ),
+                  }
+                : task;
+
         const normalizedTasks = projectJson.Tasks
             ? projectJson.Tasks.map((task) => {
                   const normalizedTask = {
-                      ...task,
+                      ...withCanEdit(task),
                       tags: sortTags(task.Tags),
                       subtasks: (task.Subtasks || []).map((subtask) => ({
-                          ...subtask,
+                          ...withCanEdit(subtask),
                           tags: sortTags(subtask.Tags),
                       })),
                       due_date: processDueDateForResponse(
