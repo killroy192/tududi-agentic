@@ -34,6 +34,16 @@ import {
     TaskAttachmentsCard,
     TaskAssignedToCard,
 } from './TaskDetails/';
+import {
+    getAreaLink,
+    getProjectLink,
+    getTagLink,
+} from './TaskDetails/taskDetailsLinks';
+import {
+    RecurrenceChangeHandler,
+    RecurrenceFormState,
+    SubtaskDraft,
+} from './TaskDetails/types';
 import TaskAIInsights, { TaskAIInsightsHandle } from '../AI/TaskAIInsights';
 import {
     isTaskOverdueInTodayPlan,
@@ -150,7 +160,7 @@ const TaskDetails: React.FC = () => {
         task?.defer_until || ''
     );
     const [isEditingRecurrence, setIsEditingRecurrence] = useState(false);
-    const [recurrenceForm, setRecurrenceForm] = useState({
+    const [recurrenceForm, setRecurrenceForm] = useState<RecurrenceFormState>({
         recurrence_type: task?.recurrence_type || 'none',
         recurrence_interval: task?.recurrence_interval || 1,
         recurrence_end_date: task?.recurrence_end_date || '',
@@ -236,7 +246,7 @@ const TaskDetails: React.FC = () => {
         setIsOverdueBubbleVisible(false);
     };
 
-    const handleRecurrenceChange = (field: string, value: any) => {
+    const handleRecurrenceChange: RecurrenceChangeHandler = (field, value) => {
         setRecurrenceForm((prev) => {
             const updated = { ...prev, [field]: value };
 
@@ -664,7 +674,7 @@ const TaskDetails: React.FC = () => {
         loadParentTask();
     }, [task?.recurring_parent_uid]);
 
-    const handleSaveSubtasks = async (subtasksToSave: Task[]) => {
+    const handleSaveSubtasks = async (subtasksToSave: SubtaskDraft[]) => {
         if (!task?.uid) {
             return;
         }
@@ -676,9 +686,9 @@ const TaskDetails: React.FC = () => {
                     !subtasks[i] ||
                     ps.name !== subtasks[i].name ||
                     ps.status !== subtasks[i].status ||
-                    (ps as any)._isNew ||
-                    (ps as any)._isEdited ||
-                    (ps as any)._statusChanged
+                    ps._isNew ||
+                    ps._isEdited ||
+                    ps._statusChanged
             );
 
         if (!hasChanges) {
@@ -922,28 +932,6 @@ const TaskDetails: React.FC = () => {
         setTaskToDelete(null);
     };
 
-    const getProjectLink = (project: Project) => {
-        if (project.uid) {
-            const slug = project.name
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '');
-            return `/project/${project.uid}-${slug}`;
-        }
-        return `/project/${project.id}`;
-    };
-
-    const getTagLink = (tag: any) => {
-        if (tag.uid) {
-            const slug = tag.name
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '');
-            return `/tag/${tag.uid}-${slug}`;
-        }
-        return `/tag/${encodeURIComponent(tag.name)}`;
-    };
-
     const handleTitleUpdate = async (newTitle: string) => {
         if (!task?.uid || !newTitle.trim()) {
             return;
@@ -1118,17 +1106,6 @@ const TaskDetails: React.FC = () => {
             console.error('Error assigning person:', error);
             showErrorToast('Failed to update assignment');
         }
-    };
-
-    const getAreaLink = (area: Area) => {
-        if (area.uid) {
-            const slug = area.name
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, '-')
-                .replace(/^-|-$/g, '');
-            return `/area/${area.uid}-${slug}`;
-        }
-        return `/area/${area.id}`;
     };
 
     const handleTagsUpdate = async (tags: string[]) => {
