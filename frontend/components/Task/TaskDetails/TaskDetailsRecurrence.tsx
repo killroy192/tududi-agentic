@@ -3,49 +3,27 @@ import { useTranslation } from 'react-i18next';
 import RecurrenceDisplay from '../RecurrenceDisplay';
 import TaskRecurrenceSection from '../TaskForm/TaskRecurrenceSection';
 import TaskRecurringInstanceInfo from './TaskRecurringInstanceInfo';
-import { Task, RecurrenceType } from '../../../entities/Task';
-import { TaskIteration } from '../../../utils/tasksService';
 import { getTodayDateString, parseDateString } from '../../../utils/dateUtils';
 import { resolveUserLocale } from '../../../utils/localeUtils';
+import { useTaskDetailsContext } from './TaskDetailsContext';
 
-interface TaskRecurrenceCardProps {
-    task: Task;
-    parentTask: Task | null;
-    loadingParent: boolean;
-    isEditing: boolean;
-    recurrenceForm: {
-        recurrence_type: RecurrenceType;
-        recurrence_interval: number;
-        recurrence_end_date: string | null;
-        recurrence_weekday: number | null;
-        recurrence_weekdays: number[] | null;
-        recurrence_month_day: number | null;
-        recurrence_week_of_month: number | null;
-        completion_based: boolean;
-    };
-    onStartEdit: () => void;
-    onChange: (field: string, value: any) => void;
-    onSave: () => void;
-    onCancel: () => void;
-    loadingIterations: boolean;
-    nextIterations: TaskIteration[];
-    canEdit: boolean;
-}
-
-const TaskRecurrenceCard: React.FC<TaskRecurrenceCardProps> = ({
-    task,
-    parentTask,
-    loadingParent,
-    isEditing,
-    recurrenceForm,
-    onStartEdit,
-    onChange,
-    onSave,
-    onCancel,
-    loadingIterations,
-    nextIterations,
-    canEdit,
-}) => {
+const TaskDetailsRecurrence: React.FC = () => {
+    const {
+        task,
+        recurrence: {
+            parentTask,
+            loadingParent,
+            isEditing,
+            recurrenceForm,
+            startEdit: onStartEdit,
+            changeField: onChange,
+            save: onSave,
+            cancelEdit: onCancel,
+            loadingIterations,
+            nextIterations,
+        },
+    } = useTaskDetailsContext();
+    const canEdit = !task.recurring_parent_id;
     const { t, i18n } = useTranslation();
     const displayLocale = useMemo(
         () => resolveUserLocale(i18n.language),
@@ -303,4 +281,4 @@ const TaskRecurrenceCard: React.FC<TaskRecurrenceCardProps> = ({
     );
 };
 
-export default TaskRecurrenceCard;
+export default TaskDetailsRecurrence;

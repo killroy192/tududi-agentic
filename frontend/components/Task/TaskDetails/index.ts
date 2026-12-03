@@ -4,7 +4,7 @@ export { default as TaskProjectCard } from './TaskProjectCard';
 export { default as TaskDetailsTags } from './TaskDetailsTags';
 export { default as TaskRecurringInstanceInfo } from './TaskRecurringInstanceInfo';
 export { default as TaskDetailsSubtasks } from './TaskDetailsSubtasks';
-export { default as TaskRecurrenceCard } from './TaskRecurrenceCard';
+export { default as TaskDetailsRecurrence } from './TaskDetailsRecurrence';
 export { default as TaskDueDateCard } from './TaskDueDateCard';
 export { default as TaskDeferUntilCard } from './TaskDeferUntilCard';
 export { default as TaskDetailsAttachments } from './TaskDetailsAttachments';

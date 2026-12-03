@@ -19,7 +19,7 @@ import {
     TaskAreaCard,
     TaskDetailsTags,
     TaskDetailsSubtasks,
-    TaskRecurrenceCard,
+    TaskDetailsRecurrence,
     TaskDueDateCard,
     TaskDeferUntilCard,
     TaskDetailsAttachments,
@@ -296,26 +296,7 @@ const TaskDetails: React.FC = () => {
                                         onUpdate={handleContentUpdate}
                                     />
                                     <TaskDetailsSubtasks />
-                                    <TaskRecurrenceCard
-                                        task={task}
-                                        parentTask={recurrence.parentTask}
-                                        loadingParent={recurrence.loadingParent}
-                                        isEditing={recurrence.isEditing}
-                                        recurrenceForm={
-                                            recurrence.recurrenceForm
-                                        }
-                                        onStartEdit={recurrence.startEdit}
-                                        onChange={recurrence.changeField}
-                                        onSave={recurrence.save}
-                                        onCancel={recurrence.cancelEdit}
-                                        loadingIterations={
-                                            recurrence.loadingIterations
-                                        }
-                                        nextIterations={
-                                            recurrence.nextIterations
-                                        }
-                                        canEdit={!task.recurring_parent_id}
-                                    />
+                                    <TaskDetailsRecurrence />
                                 </div>
 
                                 <div className="space-y-6">
