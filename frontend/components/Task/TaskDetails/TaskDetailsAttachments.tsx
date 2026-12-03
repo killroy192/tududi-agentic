@@ -14,16 +14,16 @@ import { useToast } from '../../Shared/ToastContext';
 import ConfirmDialog from '../../Shared/ConfirmDialog';
 import AttachmentCard from '../../Shared/AttachmentCard';
 import AttachmentPreview from '../../Shared/AttachmentPreview';
+import { useTaskDetailsContext } from './TaskDetailsContext';
 
-interface TaskAttachmentsCardProps {
-    taskUid: string;
-    onAttachmentsCountChange?: (count: number) => void;
-}
+const getErrorMessage = (error: unknown) =>
+    (error as { message?: string } | null)?.message;
 
-const TaskAttachmentsCard: React.FC<TaskAttachmentsCardProps> = ({
-    taskUid,
-    onAttachmentsCountChange,
-}) => {
+const TaskDetailsAttachments: React.FC = () => {
+    const {
+        task: { uid: taskUid },
+        setAttachmentCount: onAttachmentsCountChange,
+    } = useTaskDetailsContext();
     const { t } = useTranslation();
     const { showSuccessToast, showErrorToast } = useToast();
     const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -109,9 +109,9 @@ const TaskAttachmentsCard: React.FC<TaskAttachmentsCardProps> = ({
                     'File uploaded successfully'
                 )
             );
-        } catch (error: any) {
+        } catch (error) {
             showErrorToast(
-                error.message ||
+                getErrorMessage(error) ||
                     t('task.attachments.uploadError', 'Failed to upload file')
             );
         } finally {
@@ -146,9 +146,9 @@ const TaskAttachmentsCard: React.FC<TaskAttachmentsCardProps> = ({
             if (previewAttachment?.uid === attachmentToDelete.uid) {
                 setPreviewAttachment(null);
             }
-        } catch (error: any) {
+        } catch (error) {
             showErrorToast(
-                error.message ||
+                getErrorMessage(error) ||
                     t(
                         'task.attachments.deleteError',
                         'Failed to delete attachment'
@@ -320,4 +320,4 @@ const TaskAttachmentsCard: React.FC<TaskAttachmentsCardProps> = ({
     );
 };
 
-export default TaskAttachmentsCard;
+export default TaskDetailsAttachments;

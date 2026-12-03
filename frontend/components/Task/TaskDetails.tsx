@@ -22,7 +22,7 @@ import {
     TaskRecurrenceCard,
     TaskDueDateCard,
     TaskDeferUntilCard,
-    TaskAttachmentsCard,
+    TaskDetailsAttachments,
     TaskDetailsPeople,
 } from './TaskDetails/';
 import {
@@ -369,12 +369,7 @@ const TaskDetails: React.FC = () => {
 
                         {activePill === 'attachments' && (
                             <div className="grid grid-cols-1">
-                                <TaskAttachmentsCard
-                                    taskUid={task.uid}
-                                    onAttachmentsCountChange={
-                                        setAttachmentCount
-                                    }
-                                />
+                                <TaskDetailsAttachments />
                             </div>
                         )}
 
