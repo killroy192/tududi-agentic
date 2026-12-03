@@ -18,7 +18,7 @@ import {
     TaskProjectCard,
     TaskAreaCard,
     TaskTagsCard,
-    TaskSubtasksCard,
+    TaskDetailsSubtasks,
     TaskRecurrenceCard,
     TaskDueDateCard,
     TaskDeferUntilCard,
@@ -343,14 +343,7 @@ const TaskDetails: React.FC = () => {
                                         content={task.note || ''}
                                         onUpdate={handleContentUpdate}
                                     />
-                                    <TaskSubtasksCard
-                                        task={task}
-                                        subtasks={subtasks.pendingSubtasks}
-                                        onSubtasksChange={
-                                            subtasks.setPendingSubtasks
-                                        }
-                                        onSave={subtasks.saveSubtasks}
-                                    />
+                                    <TaskDetailsSubtasks />
                                     <TaskRecurrenceCard
                                         task={task}
                                         parentTask={recurrence.parentTask}
