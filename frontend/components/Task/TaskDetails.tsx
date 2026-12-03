@@ -23,7 +23,7 @@ import {
     TaskDueDateCard,
     TaskDeferUntilCard,
     TaskAttachmentsCard,
-    TaskAssignedToCard,
+    TaskDetailsPeople,
 } from './TaskDetails/';
 import {
     getAreaLink,
@@ -170,17 +170,6 @@ const TaskDetails: React.FC = () => {
             errorLogLabel: 'Error clearing area:',
             errorMessage: t('task.areaClearError', 'Failed to clear area'),
             successMessage: t('task.areaCleared', 'Area cleared successfully'),
-        });
-    };
-
-    const handleAssignPerson = async (personUid: string | null) => {
-        await mutateTask({
-            request: (taskUid) =>
-                updateTask(taskUid, { assigned_to: personUid }),
-            writeMode: 'merge',
-            errorLogLabel: 'Error assigning person:',
-            errorMessage: 'Failed to update assignment',
-            shouldRefreshTimeline: false,
         });
     };
 
@@ -384,10 +373,7 @@ const TaskDetails: React.FC = () => {
                                         getAreaLink={getAreaLink}
                                     />
 
-                                    <TaskAssignedToCard
-                                        task={task}
-                                        onAssign={handleAssignPerson}
-                                    />
+                                    <TaskDetailsPeople />
 
                                     <TaskTagsCard
                                         task={task}

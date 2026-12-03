@@ -1,23 +1,33 @@
 import React, { useEffect, useState } from 'react';
 import { UserIcon } from '@heroicons/react/24/outline';
-import { Task } from '../../../entities/Task';
 import { Person } from '../../../entities/Person';
 import { fetchPeople } from '../../../utils/peopleService';
+import { updateTask } from '../../../utils/tasksService';
 import PersonDropdown from '../../Shared/PersonDropdown';
+import { useTaskDetailsContext } from './TaskDetailsContext';
 
-interface TaskAssignedToCardProps {
-    task: Task;
-    onAssign: (personUid: string | null) => Promise<void>;
-}
-
-const TaskAssignedToCard: React.FC<TaskAssignedToCardProps> = ({ task, onAssign }) => {
+const TaskDetailsPeople: React.FC = () => {
+    const { task, mutateTask } = useTaskDetailsContext();
     const [people, setPeople] = useState<Person[]>([]);
 
     useEffect(() => {
-        fetchPeople().catch(console.error).then((p) => {
-            if (p) setPeople(p);
-        });
+        fetchPeople()
+            .catch(console.error)
+            .then((p) => {
+                if (p) setPeople(p);
+            });
     }, []);
+
+    const handleAssign = async (personUid: string | null) => {
+        await mutateTask({
+            request: (taskUid) =>
+                updateTask(taskUid, { assigned_to: personUid }),
+            writeMode: 'merge',
+            errorLogLabel: 'Error assigning person:',
+            errorMessage: 'Failed to update assignment',
+            shouldRefreshTimeline: false,
+        });
+    };
 
     return (
         <div className="rounded-lg shadow-sm bg-white dark:bg-gray-900 border-2 border-gray-50 dark:border-gray-800 hover:border-gray-200 dark:hover:border-gray-700 transition-colors p-3">
@@ -28,10 +38,10 @@ const TaskAssignedToCard: React.FC<TaskAssignedToCardProps> = ({ task, onAssign 
             <PersonDropdown
                 personUid={task.assigned_to ?? null}
                 people={people}
-                onChange={onAssign}
+                onChange={handleAssign}
             />
         </div>
     );
 };
 
-export default TaskAssignedToCard;
+export default TaskDetailsPeople;
