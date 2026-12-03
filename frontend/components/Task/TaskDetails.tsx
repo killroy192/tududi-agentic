@@ -17,7 +17,7 @@ import {
     TaskContentCard,
     TaskProjectCard,
     TaskAreaCard,
-    TaskTagsCard,
+    TaskDetailsTags,
     TaskDetailsSubtasks,
     TaskRecurrenceCard,
     TaskDueDateCard,
@@ -41,17 +41,6 @@ import { useTaskRecurrence } from './TaskDetails/hooks/useTaskRecurrence';
 import { useTaskDateEditing } from './TaskDetails/hooks/useTaskDateEditing';
 import TaskAIInsights, { TaskAIInsightsHandle } from '../AI/TaskAIInsights';
 
-const getTagsErrorMessage = (error: unknown) => {
-    const { details, message } = (error ?? {}) as {
-        details?: unknown;
-        message?: string;
-    };
-    if (Array.isArray(details) && details.length > 0) {
-        return details.join('. ');
-    }
-    return message;
-};
-
 const TaskDetails: React.FC = () => {
     const { uid } = useParams<{ uid: string }>();
     const navigate = useNavigate();
@@ -63,9 +52,6 @@ const TaskDetails: React.FC = () => {
 
     const projects = useStore((state) => state.projectsStore.projects);
     const areas = useStore((state) => state.areasStore.areas);
-    const tags = useStore((state) => state.tagsStore.tags);
-    const hasLoadedTags = useStore((state) => state.tagsStore.hasLoaded);
-    const isLoadingTags = useStore((state) => state.tagsStore.isLoading);
     const aiAssistantEnabled = useStore(
         (state) => state.userSettingsStore.aiAssistantEnabled
     );
@@ -170,29 +156,6 @@ const TaskDetails: React.FC = () => {
             errorLogLabel: 'Error clearing area:',
             errorMessage: t('task.areaClearError', 'Failed to clear area'),
             successMessage: t('task.areaCleared', 'Area cleared successfully'),
-        });
-    };
-
-    const handleTagsUpdate = async (tagNames: string[]) => {
-        const currentTags = task?.tags?.map((tag) => tag.name) || [];
-        if (
-            tagNames.length === currentTags.length &&
-            tagNames.every((tag, idx) => tag === currentTags[idx])
-        ) {
-            return;
-        }
-
-        await mutateTask({
-            request: (taskUid) =>
-                updateTask(taskUid, {
-                    tags: tagNames.map((name) => ({ name })),
-                }),
-            writeMode: 'replaceWithSubtaskFallback',
-            errorLogLabel: 'Error updating tags:',
-            errorMessage: t('task.tagsUpdateError', 'Failed to update tags'),
-            getErrorMessage: getTagsErrorMessage,
-            successMessage: t('task.tagsUpdated', 'Tags updated successfully'),
-            rethrow: true,
         });
     };
 
@@ -375,19 +338,7 @@ const TaskDetails: React.FC = () => {
 
                                     <TaskDetailsPeople />
 
-                                    <TaskTagsCard
-                                        task={task}
-                                        availableTags={tags}
-                                        hasLoadedTags={hasLoadedTags}
-                                        isLoadingTags={isLoadingTags}
-                                        onUpdate={handleTagsUpdate}
-                                        onLoadTags={() =>
-                                            useStore
-                                                .getState()
-                                                .tagsStore.loadTags()
-                                        }
-                                        getTagLink={getTagLink}
-                                    />
+                                    <TaskDetailsTags />
 
                                     <TaskDueDateCard
                                         task={task}

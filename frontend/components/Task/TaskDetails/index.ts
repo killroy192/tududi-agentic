@@ -1,7 +1,7 @@
 export { default as TaskDetailsHeader } from './TaskDetailsHeader';
 export { default as TaskContentCard } from './TaskContentCard';
 export { default as TaskProjectCard } from './TaskProjectCard';
-export { default as TaskTagsCard } from './TaskTagsCard';
+export { default as TaskDetailsTags } from './TaskDetailsTags';
 export { default as TaskRecurringInstanceInfo } from './TaskRecurringInstanceInfo';
 export { default as TaskDetailsSubtasks } from './TaskDetailsSubtasks';
 export { default as TaskRecurrenceCard } from './TaskRecurrenceCard';

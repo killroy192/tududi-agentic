@@ -3,48 +3,54 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { TagIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
 import TagInput from '../../Tag/TagInput';
-import { Task } from '../../../entities/Task';
 import { Tag } from '../../../entities/Tag';
+import { updateTask } from '../../../utils/tasksService';
+import { useStore } from '../../../store/useStore';
+import { useTaskDetailsContext } from './TaskDetailsContext';
+import { getTagLink } from './taskDetailsLinks';
 
-interface TaskTagsCardProps {
-    task: Task;
-    availableTags: Tag[];
-    hasLoadedTags: boolean;
-    isLoadingTags: boolean;
-    onUpdate: (tags: string[]) => Promise<void>;
-    onLoadTags: () => void;
-    getTagLink?: (tag: any) => string;
-}
+const getTagNames = (tags?: Tag[]) => tags?.map((tag) => tag.name) || [];
 
-const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
-    task,
-    availableTags,
-    hasLoadedTags,
-    isLoadingTags,
-    onUpdate,
-    onLoadTags,
-    getTagLink,
-}) => {
+const getTagsErrorMessage = (error: unknown) => {
+    const { details, message } = (error ?? {}) as {
+        details?: unknown;
+        message?: string;
+    };
+    if (Array.isArray(details) && details.length > 0) {
+        return details.join('. ');
+    }
+    return message;
+};
+
+const TaskDetailsTags: React.FC = () => {
     const { t } = useTranslation();
+    const { task, mutateTask } = useTaskDetailsContext();
+    const availableTags = useStore((state) => state.tagsStore.tags);
+    const hasLoadedTags = useStore((state) => state.tagsStore.hasLoaded);
+    const isLoadingTags = useStore((state) => state.tagsStore.isLoading);
     const [isEditing, setIsEditing] = useState(false);
     const [editedTags, setEditedTags] = useState<string[]>(
-        task?.tags?.map((tag: any) => tag.name) || []
+        getTagNames(task?.tags)
     );
 
     useEffect(() => {
-        setEditedTags(task?.tags?.map((tag: any) => tag.name) || []);
+        setEditedTags(getTagNames(task?.tags));
     }, [task?.tags]);
 
-    const handleStartEdit = () => {
-        setEditedTags(task?.tags?.map((tag: any) => tag.name) || []);
+    const loadTagsIfNeeded = () => {
         if (!hasLoadedTags && !isLoadingTags) {
-            onLoadTags();
+            useStore.getState().tagsStore.loadTags();
         }
+    };
+
+    const handleStartEdit = () => {
+        setEditedTags(getTagNames(task?.tags));
+        loadTagsIfNeeded();
         setIsEditing(true);
     };
 
     const handleSave = async () => {
-        const currentTags = task.tags?.map((tag: any) => tag.name) || [];
+        const currentTags = getTagNames(task.tags);
         if (
             editedTags.length === currentTags.length &&
             editedTags.every((tag, idx) => tag === currentTags[idx])
@@ -53,12 +59,23 @@ const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
             return;
         }
 
-        await onUpdate(editedTags);
+        await mutateTask({
+            request: (taskUid) =>
+                updateTask(taskUid, {
+                    tags: editedTags.map((name) => ({ name })),
+                }),
+            writeMode: 'replaceWithSubtaskFallback',
+            errorLogLabel: 'Error updating tags:',
+            errorMessage: t('task.tagsUpdateError', 'Failed to update tags'),
+            getErrorMessage: getTagsErrorMessage,
+            successMessage: t('task.tagsUpdated', 'Tags updated successfully'),
+            rethrow: true,
+        });
         setIsEditing(false);
     };
 
     const handleCancel = () => {
-        setEditedTags(task.tags?.map((tag: any) => tag.name) || []);
+        setEditedTags(getTagNames(task.tags));
         setIsEditing(false);
     };
 
@@ -71,11 +88,7 @@ const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
                             initialTags={editedTags}
                             onTagsChange={setEditedTags}
                             availableTags={availableTags}
-                            onFocus={() => {
-                                if (!hasLoadedTags && !isLoadingTags) {
-                                    onLoadTags();
-                                }
-                            }}
+                            onFocus={loadTagsIfNeeded}
                         />
                         <div className="flex justify-end space-x-2">
                             <button
@@ -94,7 +107,7 @@ const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
                     </div>
                 ) : task.tags && task.tags.length > 0 ? (
                     <div>
-                        {task.tags.map((tag: any, index: number) => (
+                        {task.tags.map((tag: Tag, index: number) => (
                             <div
                                 key={tag.uid || tag.id || tag.name}
                                 className={`group flex w-full items-center justify-between px-3 py-2.5 bg-white dark:bg-gray-900 shadow-sm hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors ${
@@ -115,7 +128,7 @@ const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
                                     </span>
                                 </button>
                                 <Link
-                                    to={getTagLink ? getTagLink(tag) : '#'}
+                                    to={getTagLink(tag)}
                                     onClick={(e) => e.stopPropagation()}
                                     className="p-1.5 rounded-full text-blue-600 dark:text-blue-400 hover:text-blue-700 dark:hover:text-blue-300 hover:bg-blue-50 dark:hover:bg-blue-900/30 transition-colors flex-shrink-0"
                                     title={t('tag.viewTag', 'Go to tag')}
@@ -143,4 +156,4 @@ const TaskTagsCard: React.FC<TaskTagsCardProps> = ({
     );
 };
 
-export default TaskTagsCard;
+export default TaskDetailsTags;
