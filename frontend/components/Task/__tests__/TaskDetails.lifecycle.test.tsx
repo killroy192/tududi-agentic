@@ -339,7 +339,7 @@ describe('TaskDetails page lifecycle', () => {
                 ]);
             });
 
-            it('fetches again when the tasks slice changes during the load', async () => {
+            it('fetches once and keeps concurrent task writes when the tasks slice changes during the load', async () => {
                 seedStore({ tasks: [] });
                 const { release, waitForRelease } = createGate();
                 tasksServiceMock.fetchTaskByUid.mockImplementation(async () => {
@@ -356,7 +356,7 @@ describe('TaskDetails page lifecycle', () => {
                 await waitOutsideAct();
 
                 expect(tasksServiceMock.fetchTaskByUid).toHaveBeenCalledTimes(
-                    2
+                    1
                 );
                 expect(getStoreTasks().map((task) => task.uid)).toEqual([
                     OTHER_TASK.uid,

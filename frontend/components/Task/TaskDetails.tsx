@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline';
@@ -6,17 +6,8 @@ import ConfirmDialog from '../Shared/ConfirmDialog';
 import { Task } from '../../entities/Task';
 import { Project } from '../../entities/Project';
 import { Area } from '../../entities/Area';
-import {
-    updateTask,
-    deleteTask,
-    fetchTaskByUid,
-    fetchTaskNextIterations,
-    fetchSubtasks,
-    TaskIteration,
-    toggleTaskCompletion,
-} from '../../utils/tasksService';
+import { updateTask, deleteTask } from '../../utils/tasksService';
 import { createProject } from '../../utils/projectsService';
-import { fetchAttachments } from '../../utils/attachmentsService';
 import { useStore } from '../../store/useStore';
 import { useToast } from '../Shared/ToastContext';
 import LoadingScreen from '../Shared/LoadingScreen';
@@ -39,872 +30,203 @@ import {
     getProjectLink,
     getTagLink,
 } from './TaskDetails/taskDetailsLinks';
-import {
-    RecurrenceChangeHandler,
-    RecurrenceFormState,
-    SubtaskDraft,
-} from './TaskDetails/types';
+import { TaskDetailsProvider } from './TaskDetails/TaskDetailsContext';
+import { useNewTaskGuard } from './TaskDetails/hooks/useNewTaskGuard';
+import { useTaskLoader } from './TaskDetails/hooks/useTaskLoader';
+import { useTaskReferenceData } from './TaskDetails/hooks/useTaskReferenceData';
+import { useTaskAttachmentCount } from './TaskDetails/hooks/useTaskAttachmentCount';
+import { useTaskMutation } from './TaskDetails/hooks/useTaskMutation';
+import { useTaskSubtasks } from './TaskDetails/hooks/useTaskSubtasks';
+import { useTaskRecurrence } from './TaskDetails/hooks/useTaskRecurrence';
+import { useTaskDateEditing } from './TaskDetails/hooks/useTaskDateEditing';
 import TaskAIInsights, { TaskAIInsightsHandle } from '../AI/TaskAIInsights';
-import {
-    isTaskOverdueInTodayPlan,
-    isTaskPastDue,
-    getTodayDateString,
-} from '../../utils/dateUtils';
+
+const getTagsErrorMessage = (error: unknown) => {
+    const { details, message } = (error ?? {}) as {
+        details?: unknown;
+        message?: string;
+    };
+    if (Array.isArray(details) && details.length > 0) {
+        return details.join('. ');
+    }
+    return message;
+};
 
 const TaskDetails: React.FC = () => {
     const { uid } = useParams<{ uid: string }>();
     const navigate = useNavigate();
     const location = useLocation();
     const { t } = useTranslation();
-    const isNewTask = location.state?.isNew === true;
-    const isNewTaskRef = useRef(isNewTask);
-    const taskModifiedRef = useRef(false);
-    const { showSuccessToast, showErrorToast } = useToast();
+    const { isNewTask, markTaskModified } = useNewTaskGuard(uid);
+    const { task, loading, error } = useTaskLoader(uid);
+    useTaskReferenceData();
 
-    // Clear navigation state so refresh/back doesn't re-trigger edit mode
-    useEffect(() => {
-        if (isNewTask) {
-            navigate(location.pathname, { replace: true, state: {} });
-        }
-    }, [isNewTask, navigate, location.pathname]);
-
-    // Clean up abandoned new tasks: if user navigates away without modifying anything, delete the task
-    useEffect(() => {
-        const taskUid = uid;
-        return () => {
-            if (isNewTaskRef.current && !taskModifiedRef.current && taskUid) {
-                deleteTask(taskUid).catch((err) =>
-                    console.error('Error cleaning up abandoned new task:', err)
-                );
-                const store = useStore.getState();
-                store.tasksStore.setTasks(
-                    store.tasksStore.tasks.filter((t: Task) => t.uid !== taskUid)
-                );
-            }
-        };
-    }, [uid]);
-
-    const projectsStore = useStore((state: any) => state.projectsStore);
-    const tagsStore = useStore((state: any) => state.tagsStore);
-    const tasksStore = useStore((state: any) => state.tasksStore);
-    const areasStore = useStore((state: any) => state.areasStore);
-    const task = useStore((state: any) =>
-        state.tasksStore.tasks.find((t: Task) => t.uid === uid)
+    const projects = useStore((state) => state.projectsStore.projects);
+    const areas = useStore((state) => state.areasStore.areas);
+    const tags = useStore((state) => state.tagsStore.tags);
+    const hasLoadedTags = useStore((state) => state.tagsStore.hasLoaded);
+    const isLoadingTags = useStore((state) => state.tagsStore.isLoading);
+    const aiAssistantEnabled = useStore(
+        (state) => state.userSettingsStore.aiAssistantEnabled
     );
 
-    const subtasks = task?.subtasks || [];
+    const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
+    const refreshTimeline = useCallback(() => {
+        setTimelineRefreshKey((prev) => prev + 1);
+    }, []);
+    const mutateTask = useTaskMutation({
+        task,
+        markTaskModified,
+        refreshTimeline,
+    });
 
-    const [loading, setLoading] = useState(!task);
-    const [error, setError] = useState<string | null>(null);
+    const { attachmentCount, setAttachmentCount } = useTaskAttachmentCount(
+        task?.uid
+    );
+    const subtasks = useTaskSubtasks({ task, uid, mutateTask });
+    const recurrence = useTaskRecurrence({ task, mutateTask });
+    const dates = useTaskDateEditing({ task, mutateTask });
+
+    const [activePill, setActivePill] = useState('overview');
     const [isConfirmDialogOpen, setIsConfirmDialogOpen] = useState(false);
     const [taskToDelete, setTaskToDelete] = useState<Task | null>(null);
-    const [timelineRefreshKey, setTimelineRefreshKey] = useState(0);
-    const [isOverdueBubbleVisible, setIsOverdueBubbleVisible] = useState(false);
-    const [nextIterations, setNextIterations] = useState<TaskIteration[]>([]);
-    const [loadingIterations, setLoadingIterations] = useState(false);
-    const [parentTask, setParentTask] = useState<Task | null>(null);
-    const [loadingParent, setLoadingParent] = useState(false);
-    const [pendingSubtasks, setPendingSubtasks] = useState<Task[]>([]);
-    const [actionsMenuOpen, setActionsMenuOpen] = useState(false);
-    const actionsMenuRef = useRef<HTMLDivElement>(null);
-    const aiAssistantEnabled = useStore(
-        (state: any) => state.userSettingsStore.aiAssistantEnabled
-    );
+    const { showSuccessToast, showErrorToast } = useToast();
+
     const aiInsightsRef = useRef<TaskAIInsightsHandle>(null);
     const [aiInsightsActive, setAiInsightsActive] = useState(false);
-
     const handleAiInsightsClick = useCallback(() => {
         aiInsightsRef.current?.activate();
     }, []);
-    const lastKnownSubtaskCount = useRef<number>(0);
-    useEffect(() => {
-        const handleClickOutside = (e: MouseEvent) => {
-            const target = e.target as Node;
-            if (
-                actionsMenuOpen &&
-                actionsMenuRef.current &&
-                !actionsMenuRef.current.contains(target)
-            ) {
-                setActionsMenuOpen(false);
-            }
-
-            if (isOverdueBubbleVisible) {
-                const clickedOverdueToggle =
-                    typeof e.composedPath === 'function'
-                        ? e
-                              .composedPath()
-                              .some(
-                                  (node) =>
-                                      node instanceof HTMLElement &&
-                                      node.hasAttribute('data-overdue-toggle')
-                              )
-                        : target instanceof HTMLElement &&
-                          !!target.closest('[data-overdue-toggle]');
-
-                if (!clickedOverdueToggle) {
-                    setIsOverdueBubbleVisible(false);
-                }
-            }
-        };
-        document.addEventListener('mousedown', handleClickOutside);
-        return () => {
-            document.removeEventListener('mousedown', handleClickOutside);
-        };
-    }, [actionsMenuOpen, isOverdueBubbleVisible]);
-    const [isEditingDueDate, setIsEditingDueDate] = useState(false);
-    const [editedDueDate, setEditedDueDate] = useState<string>(
-        task?.due_date || ''
-    );
-    const [isEditingDeferUntil, setIsEditingDeferUntil] = useState(false);
-    const [editedDeferUntil, setEditedDeferUntil] = useState<string>(
-        task?.defer_until || ''
-    );
-    const [isEditingRecurrence, setIsEditingRecurrence] = useState(false);
-    const [recurrenceForm, setRecurrenceForm] = useState<RecurrenceFormState>({
-        recurrence_type: task?.recurrence_type || 'none',
-        recurrence_interval: task?.recurrence_interval || 1,
-        recurrence_end_date: task?.recurrence_end_date || '',
-        recurrence_weekday: task?.recurrence_weekday ?? null,
-        recurrence_weekdays: task?.recurrence_weekdays || [],
-        recurrence_month_day: task?.recurrence_month_day ?? null,
-        recurrence_week_of_month: task?.recurrence_week_of_month ?? null,
-        completion_based: task?.completion_based || false,
-    });
-    const [activePill, setActivePill] = useState('overview');
-    const [attachmentCount, setAttachmentCount] = useState(0);
-    const [hasLoadedSubtasks, setHasLoadedSubtasks] = useState(false);
-
-    useEffect(() => {
-        setEditedDueDate(task?.due_date || '');
-    }, [task?.due_date]);
-
-    useEffect(() => {
-        setRecurrenceForm({
-            recurrence_type: task?.recurrence_type || 'none',
-            recurrence_interval: task?.recurrence_interval || 1,
-            recurrence_end_date: task?.recurrence_end_date || '',
-            recurrence_weekday: task?.recurrence_weekday ?? null,
-            recurrence_weekdays: task?.recurrence_weekdays || [],
-            recurrence_month_day: task?.recurrence_month_day ?? null,
-            recurrence_week_of_month: task?.recurrence_week_of_month ?? null,
-            completion_based: task?.completion_based || false,
-        });
-    }, [
-        task?.recurrence_type,
-        task?.recurrence_interval,
-        task?.recurrence_end_date,
-        task?.recurrence_weekday,
-        task?.recurrence_weekdays,
-        task?.recurrence_month_day,
-        task?.recurrence_week_of_month,
-        task?.completion_based,
-    ]);
-
-    useEffect(() => {
-        if (!tagsStore.hasLoaded && !tagsStore.isLoading) {
-            tagsStore.loadTags();
-        }
-    }, [tagsStore.hasLoaded, tagsStore.isLoading]);
-
-    useEffect(() => {
-        if (!areasStore.hasLoaded && !areasStore.isLoading) {
-            areasStore.loadAreas();
-        }
-    }, [areasStore.hasLoaded, areasStore.isLoading]);
-
-    const handleStartRecurrenceEdit = () => {
-        setRecurrenceForm({
-            recurrence_type: task?.recurrence_type || 'none',
-            recurrence_interval: task?.recurrence_interval || 1,
-            recurrence_end_date: task?.recurrence_end_date || '',
-            recurrence_weekday: task?.recurrence_weekday ?? null,
-            recurrence_weekdays: task?.recurrence_weekdays || [],
-            recurrence_month_day: task?.recurrence_month_day ?? null,
-            recurrence_week_of_month: task?.recurrence_week_of_month ?? null,
-            completion_based: task?.completion_based || false,
-        });
-        setIsEditingRecurrence(true);
-    };
-
-    const isOverdue = task ? isTaskOverdueInTodayPlan(task) : false;
-    const isPastDue = task ? isTaskPastDue(task) : false;
-
-    useEffect(() => {
-        if (!isOverdue) {
-            setIsOverdueBubbleVisible(false);
-        }
-    }, [isOverdue]);
-
-    const handleOverdueIconClick = () => {
-        if (!isOverdue) {
-            return;
-        }
-        setIsOverdueBubbleVisible((prev) => !prev);
-    };
-
-    const handleDismissOverdueAlert = () => {
-        setIsOverdueBubbleVisible(false);
-    };
-
-    const handleRecurrenceChange: RecurrenceChangeHandler = (field, value) => {
-        setRecurrenceForm((prev) => {
-            const updated = { ...prev, [field]: value };
-
-            if (
-                field === 'recurrence_type' &&
-                value === 'monthly' &&
-                !prev.recurrence_month_day
-            ) {
-                updated.recurrence_month_day = new Date().getDate();
-            }
-
-            return updated;
-        });
-    };
-
-    const handleSaveRecurrence = async () => {
-        if (!task?.uid) {
-            setIsEditingRecurrence(false);
-            return;
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            const recurrencePayload: Partial<Task> = {
-                recurrence_type: recurrenceForm.recurrence_type,
-                recurrence_interval: recurrenceForm.recurrence_interval || 1,
-                recurrence_end_date: recurrenceForm.recurrence_end_date || null,
-                recurrence_weekday:
-                    recurrenceForm.recurrence_type === 'weekly' ||
-                    recurrenceForm.recurrence_type === 'monthly_weekday'
-                        ? recurrenceForm.recurrence_weekday ?? null
-                        : null,
-                recurrence_weekdays:
-                    recurrenceForm.recurrence_type === 'weekly'
-                        ? recurrenceForm.recurrence_weekdays || []
-                        : null,
-                recurrence_month_day:
-                    recurrenceForm.recurrence_type === 'monthly'
-                        ? recurrenceForm.recurrence_month_day ?? null
-                        : null,
-                recurrence_week_of_month:
-                    recurrenceForm.recurrence_type === 'monthly_weekday'
-                        ? recurrenceForm.recurrence_week_of_month ?? null
-                        : null,
-                completion_based: recurrenceForm.completion_based,
-            };
-
-            await updateTask(task.uid, recurrencePayload);
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.recurrenceUpdated', 'Recurrence updated successfully')
-            );
-            setIsEditingRecurrence(false);
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating recurrence:', error);
-            showErrorToast(
-                t('task.recurrenceUpdateError', 'Failed to update recurrence')
-            );
-            setIsEditingRecurrence(false);
-        }
-    };
-
-    const handleCancelRecurrenceEdit = () => {
-        setIsEditingRecurrence(false);
-        setRecurrenceForm({
-            recurrence_type: task?.recurrence_type || 'none',
-            recurrence_interval: task?.recurrence_interval || 1,
-            recurrence_end_date: task?.recurrence_end_date || '',
-            recurrence_weekday: task?.recurrence_weekday ?? null,
-            recurrence_weekdays: task?.recurrence_weekdays || [],
-            recurrence_month_day: task?.recurrence_month_day ?? null,
-            recurrence_week_of_month: task?.recurrence_week_of_month ?? null,
-            completion_based: task?.completion_based || false,
-        });
-    };
-
-    const handleStartDueDateEdit = () => {
-        setEditedDueDate(task?.due_date || '');
-        setIsEditingDueDate(true);
-    };
-
-    const handleSaveDueDate = async () => {
-        if (!task?.uid) {
-            setIsEditingDueDate(false);
-            setEditedDueDate(task?.due_date || '');
-            return;
-        }
-
-        if ((editedDueDate || '') === (task.due_date || '')) {
-            setIsEditingDueDate(false);
-            return;
-        }
-
-        if (task.defer_until && editedDueDate) {
-            const deferDate = new Date(task.defer_until);
-            const dueDate = new Date(editedDueDate);
-
-            if (!isNaN(deferDate.getTime()) && !isNaN(dueDate.getTime())) {
-                // Due dates are date-only; allow defer until any time on the same calendar day
-                const dueDateEndOfDay = new Date(dueDate);
-                dueDateEndOfDay.setUTCHours(23, 59, 59, 999);
-                if (deferDate > dueDateEndOfDay) {
-                    showErrorToast(
-                        t(
-                            'task.dueDateBeforeDeferError',
-                            'Due date cannot be before the defer until date'
-                        )
-                    );
-                    return;
-                }
-            }
-        }
-
-        if (editedDueDate) {
-            const todayStr = getTodayDateString();
-            const dueDateStr = editedDueDate.split('T')[0];
-
-            if (dueDateStr < todayStr) {
-                showErrorToast(
-                    t(
-                        'task.dueDateInPastWarning',
-                        'Warning: You are setting a due date in the past'
-                    )
-                );
-            }
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, {
-                due_date: editedDueDate || null,
-            });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.dueDateUpdated', 'Due date updated successfully')
-            );
-            setIsEditingDueDate(false);
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating due date:', error);
-            showErrorToast(
-                t('task.dueDateUpdateError', 'Failed to update due date')
-            );
-            setEditedDueDate(task.due_date || '');
-            setIsEditingDueDate(false);
-        }
-    };
-
-    const handleCancelDueDateEdit = () => {
-        setIsEditingDueDate(false);
-        setEditedDueDate(task?.due_date || '');
-    };
-
-    const handleStartDeferUntilEdit = () => {
-        setEditedDeferUntil(task?.defer_until || '');
-        setIsEditingDeferUntil(true);
-    };
-
-    const handleSaveDeferUntil = async () => {
-        if (!task?.uid) {
-            setIsEditingDeferUntil(false);
-            setEditedDeferUntil(task?.defer_until || '');
-            return;
-        }
-
-        if ((editedDeferUntil || '') === (task.defer_until || '')) {
-            setIsEditingDeferUntil(false);
-            return;
-        }
-
-        if (editedDeferUntil && task.due_date) {
-            const deferDate = new Date(editedDeferUntil);
-            const dueDate = new Date(task.due_date);
-
-            if (!isNaN(deferDate.getTime()) && !isNaN(dueDate.getTime())) {
-                // For recurring instances, skip strict frontend validation
-                // Backend will validate against parent's recurrence_end_date
-                if (!task.recurring_parent_id) {
-                    // Due dates are date-only; allow any time on the same calendar day
-                    const dueDateEndOfDay = new Date(dueDate);
-                    dueDateEndOfDay.setUTCHours(23, 59, 59, 999);
-                    if (deferDate > dueDateEndOfDay) {
-                        showErrorToast(
-                            t(
-                                'task.deferAfterDueError',
-                                'Defer until date cannot be after the due date'
-                            )
-                        );
-                        return;
-                    }
-                }
-            }
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, {
-                defer_until: editedDeferUntil || null,
-            });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.deferUntilUpdated', 'Defer until successfully updated')
-            );
-            setIsEditingDeferUntil(false);
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error: any) {
-            console.error('Error updating defer until:', error);
-            showErrorToast(
-                error?.message ||
-                    t(
-                        'task.deferUntilUpdateError',
-                        'Failed to update defer until'
-                    )
-            );
-            setEditedDeferUntil(task?.defer_until || '');
-            setIsEditingDeferUntil(false);
-        }
-    };
-
-    const handleCancelDeferUntilEdit = () => {
-        setIsEditingDeferUntil(false);
-        setEditedDeferUntil(task?.defer_until || '');
-    };
-
-    useEffect(() => {
-        const fetchTaskData = async () => {
-            if (!uid) {
-                setError('No task uid provided');
-                setLoading(false);
-                return;
-            }
-
-            if (!task) {
-                try {
-                    setLoading(true);
-                    const fetchedTask = await fetchTaskByUid(uid);
-                    tasksStore.setTasks([...tasksStore.tasks, fetchedTask]);
-                } catch (fetchError) {
-                    setError('Task not found');
-                    console.error('Error fetching task:', fetchError);
-                } finally {
-                    setLoading(false);
-                }
-            }
-        };
-
-        fetchTaskData();
-    }, [uid, task, tasksStore]);
-
-    useEffect(() => {
-        const loadAttachmentCount = async () => {
-            if (task?.uid) {
-                try {
-                    const attachments = await fetchAttachments(task.uid);
-                    setAttachmentCount(attachments.length);
-                } catch (error) {
-                    console.error('Error loading attachment count:', error);
-                }
-            }
-        };
-
-        loadAttachmentCount();
-    }, [task?.uid]);
-
-    useEffect(() => {
-        setHasLoadedSubtasks(false);
-        lastKnownSubtaskCount.current = 0;
-    }, [uid]);
-
-    useEffect(() => {
-        const loadSubtasks = async () => {
-            if (!task?.uid) {
-                return;
-            }
-
-            const currentCount = task?.subtasks?.length || 0;
-            const subtasksDisappeared =
-                lastKnownSubtaskCount.current > 0 && currentCount === 0;
-            const needsInitialLoad = !hasLoadedSubtasks && currentCount === 0;
-
-            if (needsInitialLoad || subtasksDisappeared) {
-                try {
-                    const fetchedSubtasks = await fetchSubtasks(task.uid);
-                    setHasLoadedSubtasks(true);
-                    lastKnownSubtaskCount.current = fetchedSubtasks.length;
-
-                    const existingIndex = tasksStore.tasks.findIndex(
-                        (t: Task) => t.uid === task.uid
-                    );
-                    if (existingIndex >= 0) {
-                        const updatedTasks = [...tasksStore.tasks];
-                        updatedTasks[existingIndex] = {
-                            ...task,
-                            subtasks: fetchedSubtasks,
-                        };
-                        tasksStore.setTasks(updatedTasks);
-                    }
-                } catch (error) {
-                    console.error('Error loading subtasks:', error);
-                    setHasLoadedSubtasks(true);
-                }
-            } else if (currentCount > 0) {
-                lastKnownSubtaskCount.current = currentCount;
-            }
-        };
-
-        loadSubtasks();
-    }, [task?.uid, task?.subtasks, hasLoadedSubtasks, tasksStore]);
-
-    useEffect(() => {
-        setPendingSubtasks(subtasks);
-    }, [subtasks]);
-
-    useEffect(() => {
-        const loadNextIterations = async () => {
-            if (
-                task?.id &&
-                task.recurrence_type &&
-                task.recurrence_type !== 'none'
-            ) {
-                try {
-                    setLoadingIterations(true);
-                    const iterations = await fetchTaskNextIterations(task.uid!);
-                    setNextIterations(iterations);
-                } catch (error) {
-                    console.error('Error loading next iterations:', error);
-                    setNextIterations([]);
-                } finally {
-                    setLoadingIterations(false);
-                }
-            } else if (
-                task?.recurring_parent_id &&
-                parentTask?.uid &&
-                parentTask.recurrence_type &&
-                parentTask.recurrence_type !== 'none'
-            ) {
-                try {
-                    setLoadingIterations(true);
-
-                    const iterations = await fetchTaskNextIterations(
-                        parentTask.uid
-                    );
-
-                    setNextIterations(iterations);
-                } catch (error) {
-                    console.error(
-                        'Error loading next iterations for child task:',
-                        error
-                    );
-                    setNextIterations([]);
-                } finally {
-                    setLoadingIterations(false);
-                }
-            } else {
-                setNextIterations([]);
-            }
-        };
-
-        loadNextIterations();
-    }, [
-        task?.id,
-        task?.recurrence_type,
-        task?.due_date,
-        task?.recurring_parent_id,
-        parentTask?.id,
-        parentTask?.recurrence_type,
-    ]);
-
-    useEffect(() => {
-        const loadParentTask = async () => {
-            if (task?.recurring_parent_uid) {
-                try {
-                    setLoadingParent(true);
-                    const parent = await fetchTaskByUid(
-                        task.recurring_parent_uid
-                    );
-                    setParentTask(parent);
-                } catch (error) {
-                    console.error('Error fetching parent task:', error);
-                    setParentTask(null);
-                } finally {
-                    setLoadingParent(false);
-                }
-            }
-        };
-
-        loadParentTask();
-    }, [task?.recurring_parent_uid]);
-
-    const handleSaveSubtasks = async (subtasksToSave: SubtaskDraft[]) => {
-        if (!task?.uid) {
-            return;
-        }
-
-        const hasChanges =
-            subtasksToSave.length !== subtasks.length ||
-            subtasksToSave.some(
-                (ps, i) =>
-                    !subtasks[i] ||
-                    ps.name !== subtasks[i].name ||
-                    ps.status !== subtasks[i].status ||
-                    ps._isNew ||
-                    ps._isEdited ||
-                    ps._statusChanged
-            );
-
-        if (!hasChanges) {
-            return;
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { subtasks: subtasksToSave });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                lastKnownSubtaskCount.current =
-                    updatedTask.subtasks?.length || 0;
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating subtasks:', error);
-            showErrorToast(
-                t('task.subtasksUpdateError', 'Failed to update subtasks')
-            );
-            setPendingSubtasks([...subtasks]);
-        }
-    };
 
     const handleProjectSelection = async (project: Project) => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { project_id: project.id });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.projectUpdated', 'Project updated successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating project:', error);
-            showErrorToast(
-                t('task.projectUpdateError', 'Failed to update project')
-            );
-        }
+        await mutateTask({
+            request: (taskUid) =>
+                updateTask(taskUid, { project_id: project.id }),
+            writeMode: 'replace',
+            errorLogLabel: 'Error updating project:',
+            errorMessage: t(
+                'task.projectUpdateError',
+                'Failed to update project'
+            ),
+            successMessage: t(
+                'task.projectUpdated',
+                'Project updated successfully'
+            ),
+        });
     };
 
     const handleClearProject = async () => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { project_id: null });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.projectCleared', 'Project cleared successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error clearing project:', error);
-            showErrorToast(
-                t('task.projectClearError', 'Failed to clear project')
-            );
-        }
+        await mutateTask({
+            request: (taskUid) => updateTask(taskUid, { project_id: null }),
+            writeMode: 'replace',
+            errorLogLabel: 'Error clearing project:',
+            errorMessage: t(
+                'task.projectClearError',
+                'Failed to clear project'
+            ),
+            successMessage: t(
+                'task.projectCleared',
+                'Project cleared successfully'
+            ),
+        });
     };
 
-    const refreshRecurringSetup = useCallback(
-        async (latestTask?: Task | null) => {
-            if (!latestTask) {
-                setNextIterations([]);
-                return;
-            }
+    const handleProjectCreate = async (name: string) => {
+        if (!name.trim()) return;
 
-            const isTemplateTask =
-                latestTask.recurrence_type &&
-                latestTask.recurrence_type !== 'none' &&
-                !latestTask.recurring_parent_id;
-            const canUseParentIterations =
-                !!latestTask.recurring_parent_id &&
-                !!parentTask?.id &&
-                parentTask?.recurrence_type &&
-                parentTask.recurrence_type !== 'none';
+        await mutateTask({
+            request: async (taskUid) => {
+                const newProject = await createProject({ name });
+                const { projects: currentProjects, setProjects } =
+                    useStore.getState().projectsStore;
+                setProjects([...currentProjects, newProject]);
+                await updateTask(taskUid, { project_id: newProject.id });
+            },
+            writeMode: 'replace',
+            errorLogLabel: 'Error creating project:',
+            errorMessage: t('project.createError', 'Failed to create project'),
+            successMessage: t(
+                'project.createdAndAssigned',
+                'Project created and assigned'
+            ),
+            rethrow: true,
+        });
+    };
 
-            if (!isTemplateTask && !canUseParentIterations) {
-                setNextIterations([]);
-                return;
-            }
+    const handleAreaSelection = async (area: Area) => {
+        await mutateTask({
+            request: (taskUid) => updateTask(taskUid, { area_id: area.id }),
+            writeMode: 'merge',
+            errorLogLabel: 'Error updating area:',
+            errorMessage: t('task.areaUpdateError', 'Failed to update area'),
+            successMessage: t('task.areaUpdated', 'Area updated successfully'),
+        });
+    };
 
-            try {
-                setLoadingIterations(true);
-                if (isTemplateTask) {
-                    const iterations = await fetchTaskNextIterations(
-                        latestTask.uid!
-                    );
-                    setNextIterations(iterations);
-                } else if (canUseParentIterations && parentTask?.uid) {
-                    const iterations = await fetchTaskNextIterations(
-                        parentTask.uid
-                    );
-                    setNextIterations(iterations);
-                }
-            } catch (error) {
-                console.error('Error refreshing recurring setup:', error);
-                setNextIterations([]);
-            } finally {
-                setLoadingIterations(false);
-            }
-        },
-        [parentTask?.id, parentTask?.recurrence_type]
-    );
+    const handleClearArea = async () => {
+        await mutateTask({
+            request: (taskUid) => updateTask(taskUid, { area_id: null }),
+            writeMode: 'merge',
+            errorLogLabel: 'Error clearing area:',
+            errorMessage: t('task.areaClearError', 'Failed to clear area'),
+            successMessage: t('task.areaCleared', 'Area cleared successfully'),
+        });
+    };
 
-    const handleCompletionToggle = async () => {
-        if (!task?.uid) {
+    const handleAssignPerson = async (personUid: string | null) => {
+        await mutateTask({
+            request: (taskUid) =>
+                updateTask(taskUid, { assigned_to: personUid }),
+            writeMode: 'merge',
+            errorLogLabel: 'Error assigning person:',
+            errorMessage: 'Failed to update assignment',
+            shouldRefreshTimeline: false,
+        });
+    };
+
+    const handleTagsUpdate = async (tagNames: string[]) => {
+        const currentTags = task?.tags?.map((tag) => tag.name) || [];
+        if (
+            tagNames.length === currentTags.length &&
+            tagNames.every((tag, idx) => tag === currentTags[idx])
+        ) {
             return;
         }
 
-        try {
-            taskModifiedRef.current = true;
-            const updatedTaskResponse = await toggleTaskCompletion(
-                task.uid,
-                task
-            );
-            const mergedTask = {
-                ...task,
-                ...updatedTaskResponse,
-                subtasks: updatedTaskResponse.subtasks || task.subtasks || [],
-            };
-
-            if (uid) {
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = mergedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            await refreshRecurringSetup(mergedTask);
-            setTimelineRefreshKey((prev) => prev + 1);
-            showSuccessToast(
-                t('task.statusUpdated', 'Status updated successfully')
-            );
-        } catch (error) {
-            console.error('Error toggling task completion:', error);
-            showErrorToast(
-                t('task.statusUpdateError', 'Failed to update status')
-            );
-        }
+        await mutateTask({
+            request: (taskUid) =>
+                updateTask(taskUid, {
+                    tags: tagNames.map((name) => ({ name })),
+                }),
+            writeMode: 'replaceWithSubtaskFallback',
+            errorLogLabel: 'Error updating tags:',
+            errorMessage: t('task.tagsUpdateError', 'Failed to update tags'),
+            getErrorMessage: getTagsErrorMessage,
+            successMessage: t('task.tagsUpdated', 'Tags updated successfully'),
+            rethrow: true,
+        });
     };
 
-    const handleStatusUpdate = async (newStatus: number) => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, {
-                status: newStatus,
-            });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.statusUpdated', 'Status updated successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating status:', error);
-            showErrorToast(
-                t('task.statusUpdateError', 'Failed to update status')
-            );
+    const handleContentUpdate = async (newContent: string) => {
+        const trimmedContent = newContent.trim();
+        if (trimmedContent === (task?.note || '').trim()) {
+            return;
         }
+
+        await mutateTask({
+            request: (taskUid) => updateTask(taskUid, { note: trimmedContent }),
+            writeMode: 'replace',
+            errorLogLabel: 'Error updating task content:',
+            errorMessage: t(
+                'task.contentUpdateError',
+                'Failed to update task content'
+            ),
+            successMessage: t(
+                'task.contentUpdated',
+                'Task content updated successfully'
+            ),
+            rethrow: true,
+        });
     };
 
     const handleDeleteClick = () => {
@@ -914,10 +236,15 @@ const TaskDetails: React.FC = () => {
         }
     };
 
+    const handleCloseDeleteDialog = () => {
+        setIsConfirmDialogOpen(false);
+        setTaskToDelete(null);
+    };
+
     const handleDeleteConfirm = async () => {
         if (taskToDelete?.uid) {
             try {
-                taskModifiedRef.current = true;
+                markTaskModified();
                 await deleteTask(taskToDelete.uid);
                 showSuccessToast(
                     t('task.deleteSuccess', 'Task deleted successfully')
@@ -928,261 +255,7 @@ const TaskDetails: React.FC = () => {
                 showErrorToast(t('task.deleteError', 'Failed to delete task'));
             }
         }
-        setIsConfirmDialogOpen(false);
-        setTaskToDelete(null);
-    };
-
-    const handleTitleUpdate = async (newTitle: string) => {
-        if (!task?.uid || !newTitle.trim()) {
-            return;
-        }
-
-        if (newTitle.trim() === task.name) {
-            return;
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { name: newTitle.trim() });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.titleUpdated', 'Task title updated successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating task title:', error);
-            showErrorToast(
-                t('task.titleUpdateError', 'Failed to update task title')
-            );
-            throw error;
-        }
-    };
-
-    const handleContentUpdate = async (newContent: string) => {
-        if (!task?.uid) {
-            return;
-        }
-
-        const trimmedContent = newContent.trim();
-
-        if (trimmedContent === (task.note || '').trim()) {
-            return;
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { note: trimmedContent });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.contentUpdated', 'Task content updated successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating task content:', error);
-            showErrorToast(
-                t('task.contentUpdateError', 'Failed to update task content')
-            );
-            throw error;
-        }
-    };
-
-    const handleProjectCreateInlineWrapper = async (name: string) => {
-        if (!task?.uid || !name.trim()) return;
-
-        try {
-            taskModifiedRef.current = true;
-            const newProject = await createProject({ name });
-
-            projectsStore.setProjects([...projectsStore.projects, newProject]);
-
-            await updateTask(task.uid, { project_id: newProject.id });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = updatedTask;
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('project.createdAndAssigned', 'Project created and assigned')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error creating project:', error);
-            showErrorToast(
-                t('project.createError', 'Failed to create project')
-            );
-            throw error;
-        }
-    };
-
-    const handleAreaSelection = async (area: Area) => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { area_id: area.id });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                tasksStore.updateTaskInStore(updatedTask);
-            }
-
-            showSuccessToast(
-                t('task.areaUpdated', 'Area updated successfully')
-            );
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error updating area:', error);
-            showErrorToast(t('task.areaUpdateError', 'Failed to update area'));
-        }
-    };
-
-    const handleClearArea = async () => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { area_id: null });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                tasksStore.updateTaskInStore(updatedTask);
-            }
-
-            showSuccessToast(
-                t('task.areaCleared', 'Area cleared successfully')
-            );
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error) {
-            console.error('Error clearing area:', error);
-            showErrorToast(t('task.areaClearError', 'Failed to clear area'));
-        }
-    };
-
-    const handleAssignPerson = async (personUid: string | null) => {
-        if (!task?.uid) return;
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, { assigned_to: personUid });
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                tasksStore.updateTaskInStore(updatedTask);
-            }
-        } catch (error) {
-            console.error('Error assigning person:', error);
-            showErrorToast('Failed to update assignment');
-        }
-    };
-
-    const handleTagsUpdate = async (tags: string[]) => {
-        if (!task?.uid) {
-            return;
-        }
-
-        const currentTags = task.tags?.map((tag: any) => tag.name) || [];
-        if (
-            tags.length === currentTags.length &&
-            tags.every((tag, idx) => tag === currentTags[idx])
-        ) {
-            return;
-        }
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, {
-                tags: tags.map((name) => ({ name })),
-            });
-
-            if (uid) {
-                const updatedTask = await fetchTaskByUid(uid);
-                const existingIndex = tasksStore.tasks.findIndex(
-                    (t: Task) => t.uid === uid
-                );
-                if (existingIndex >= 0) {
-                    const updatedTasks = [...tasksStore.tasks];
-                    updatedTasks[existingIndex] = {
-                        ...updatedTask,
-                        subtasks: updatedTask.subtasks || task.subtasks || [],
-                    };
-                    tasksStore.setTasks(updatedTasks);
-                }
-            }
-
-            showSuccessToast(
-                t('task.tagsUpdated', 'Tags updated successfully')
-            );
-
-            setTimelineRefreshKey((prev) => prev + 1);
-        } catch (error: any) {
-            console.error('Error updating tags:', error);
-            const details = error?.details;
-            if (details && Array.isArray(details) && details.length > 0) {
-                showErrorToast(details.join('. '));
-            } else {
-                showErrorToast(
-                    error?.message ||
-                        t('task.tagsUpdateError', 'Failed to update tags')
-                );
-            }
-            throw error;
-        }
-    };
-
-    const handlePriorityUpdate = async (priority: any) => {
-        if (!task?.uid) return;
-
-        try {
-            taskModifiedRef.current = true;
-            await updateTask(task.uid, {
-                priority: priority,
-            });
-            const updatedTask = await fetchTaskByUid(uid!);
-            tasksStore.updateTaskInStore(updatedTask);
-            setTimelineRefreshKey((prev) => prev + 1);
-            showSuccessToast(
-                t('task.priorityUpdated', 'Priority updated successfully')
-            );
-        } catch (error) {
-            console.error('Error updating priority:', error);
-            showErrorToast(
-                t('task.priorityUpdateError', 'Failed to update priority')
-            );
-            throw error;
-        }
+        handleCloseDeleteDialog();
     };
 
     if (loading) {
@@ -1217,167 +290,188 @@ const TaskDetails: React.FC = () => {
     }
 
     return (
-        <div className="px-4 lg:px-6 pt-4">
-            <div className="w-full">
-                <TaskDetailsHeader
-                    task={task}
-                    onTitleUpdate={handleTitleUpdate}
-                    onStatusUpdate={handleStatusUpdate}
-                    onPriorityUpdate={handlePriorityUpdate}
-                    onDelete={handleDeleteClick}
-                    getProjectLink={getProjectLink}
-                    getTagLink={getTagLink}
-                    activePill={activePill}
-                    onPillChange={setActivePill}
-                    showOverdueIcon={isOverdue}
-                    showPastDueBadge={isPastDue}
-                    onOverdueIconClick={handleOverdueIconClick}
-                    isOverdueAlertVisible={isOverdue && isOverdueBubbleVisible}
-                    onDismissOverdueAlert={handleDismissOverdueAlert}
-                    onQuickStatusToggle={handleCompletionToggle}
-                    onAiInsightsClick={aiAssistantEnabled ? handleAiInsightsClick : undefined}
-                    aiInsightsActive={aiInsightsActive}
-                    attachmentCount={attachmentCount}
-                    autoEditTitle={isNewTask}
-                />
-
-                {aiAssistantEnabled && (
-                    <div className="mb-4 mt-6">
-                        <TaskAIInsights
-                            ref={aiInsightsRef}
-                            task={task}
-                            project={projectsStore.projects.find(
-                                (p: any) => p.id === task.project_id
-                            ) || null}
-                            onActiveChange={setAiInsightsActive}
-                        />
-                    </div>
-                )}
-
-                <div className="mb-6 mt-6">
-                    {activePill === 'overview' && (
-                        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
-                            <div className="lg:col-span-3 space-y-8">
-                                <TaskContentCard
-                                    content={task.note || ''}
-                                    onUpdate={handleContentUpdate}
-                                />
-                                <TaskSubtasksCard
-                                    task={task}
-                                    subtasks={pendingSubtasks}
-                                    onSubtasksChange={setPendingSubtasks}
-                                    onSave={handleSaveSubtasks}
-                                />
-                                <TaskRecurrenceCard
-                                    task={task}
-                                    parentTask={parentTask}
-                                    loadingParent={loadingParent}
-                                    isEditing={isEditingRecurrence}
-                                    recurrenceForm={recurrenceForm}
-                                    onStartEdit={handleStartRecurrenceEdit}
-                                    onChange={handleRecurrenceChange}
-                                    onSave={handleSaveRecurrence}
-                                    onCancel={handleCancelRecurrenceEdit}
-                                    loadingIterations={loadingIterations}
-                                    nextIterations={nextIterations}
-                                    canEdit={!task.recurring_parent_id}
-                                />
-                            </div>
-
-                            <div className="space-y-6">
-                                <TaskProjectCard
-                                    task={task}
-                                    projects={projectsStore.projects}
-                                    onProjectSelect={handleProjectSelection}
-                                    onProjectClear={handleClearProject}
-                                    onProjectCreate={
-                                        handleProjectCreateInlineWrapper
-                                    }
-                                    getProjectLink={getProjectLink}
-                                />
-
-                                <TaskAreaCard
-                                    task={task}
-                                    areas={areasStore.areas}
-                                    onAreaSelect={handleAreaSelection}
-                                    onAreaClear={handleClearArea}
-                                    getAreaLink={getAreaLink}
-                                />
-
-                                <TaskAssignedToCard
-                                    task={task}
-                                    onAssign={handleAssignPerson}
-                                />
-
-                                <TaskTagsCard
-                                    task={task}
-                                    availableTags={tagsStore.tags}
-                                    hasLoadedTags={tagsStore.hasLoaded}
-                                    isLoadingTags={tagsStore.isLoading}
-                                    onUpdate={handleTagsUpdate}
-                                    onLoadTags={() => tagsStore.loadTags()}
-                                    getTagLink={getTagLink}
-                                />
-
-                                <TaskDueDateCard
-                                    task={task}
-                                    isEditing={isEditingDueDate}
-                                    editedDueDate={editedDueDate}
-                                    onChangeDate={setEditedDueDate}
-                                    onStartEdit={handleStartDueDateEdit}
-                                    onSave={handleSaveDueDate}
-                                    onCancel={handleCancelDueDateEdit}
-                                />
-
-                                <TaskDeferUntilCard
-                                    task={task}
-                                    isEditing={isEditingDeferUntil}
-                                    editedDeferUntil={editedDeferUntil}
-                                    onChangeDateTime={setEditedDeferUntil}
-                                    onStartEdit={handleStartDeferUntilEdit}
-                                    onSave={handleSaveDeferUntil}
-                                    onCancel={handleCancelDeferUntilEdit}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {activePill === 'attachments' && (
-                        <div className="grid grid-cols-1">
-                            <TaskAttachmentsCard
-                                taskUid={task.uid}
-                                onAttachmentsCountChange={setAttachmentCount}
-                            />
-                        </div>
-                    )}
-
-                    {activePill === 'activity' && (
-                        <div className="rounded-lg shadow-sm bg-white dark:bg-gray-900 border-2 border-gray-50 dark:border-gray-800 p-6">
-                            <TaskTimeline
-                                taskUid={task.uid}
-                                refreshKey={timelineRefreshKey}
-                            />
-                        </div>
-                    )}
-
-                </div>
-
-                {isConfirmDialogOpen && taskToDelete && (
-                    <ConfirmDialog
-                        title={t('task.deleteConfirmTitle', 'Delete Task')}
-                        message={t(
-                            'task.deleteConfirmMessage',
-                            'Are you sure you want to delete this task? This action cannot be undone.'
-                        )}
-                        onConfirm={handleDeleteConfirm}
-                        onCancel={() => {
-                            setIsConfirmDialogOpen(false);
-                            setTaskToDelete(null);
-                        }}
+        <TaskDetailsProvider
+            value={{
+                task,
+                mutateTask,
+                markTaskModified,
+                refreshTimeline,
+                subtasks,
+                recurrence,
+                setAttachmentCount,
+            }}
+        >
+            <div className="px-4 lg:px-6 pt-4">
+                <div className="w-full">
+                    <TaskDetailsHeader
+                        onDelete={handleDeleteClick}
+                        getProjectLink={getProjectLink}
+                        getTagLink={getTagLink}
+                        activePill={activePill}
+                        onPillChange={setActivePill}
+                        onAiInsightsClick={
+                            aiAssistantEnabled
+                                ? handleAiInsightsClick
+                                : undefined
+                        }
+                        aiInsightsActive={aiInsightsActive}
+                        attachmentCount={attachmentCount}
+                        autoEditTitle={isNewTask}
                     />
-                )}
+
+                    {aiAssistantEnabled && (
+                        <div className="mb-4 mt-6">
+                            <TaskAIInsights
+                                ref={aiInsightsRef}
+                                task={task}
+                                project={
+                                    projects.find(
+                                        (project) =>
+                                            project.id === task.project_id
+                                    ) || null
+                                }
+                                onActiveChange={setAiInsightsActive}
+                            />
+                        </div>
+                    )}
+
+                    <div className="mb-6 mt-6">
+                        {activePill === 'overview' && (
+                            <div className="grid grid-cols-1 lg:grid-cols-4 gap-8">
+                                <div className="lg:col-span-3 space-y-8">
+                                    <TaskContentCard
+                                        content={task.note || ''}
+                                        onUpdate={handleContentUpdate}
+                                    />
+                                    <TaskSubtasksCard
+                                        task={task}
+                                        subtasks={subtasks.pendingSubtasks}
+                                        onSubtasksChange={
+                                            subtasks.setPendingSubtasks
+                                        }
+                                        onSave={subtasks.saveSubtasks}
+                                    />
+                                    <TaskRecurrenceCard
+                                        task={task}
+                                        parentTask={recurrence.parentTask}
+                                        loadingParent={recurrence.loadingParent}
+                                        isEditing={recurrence.isEditing}
+                                        recurrenceForm={
+                                            recurrence.recurrenceForm
+                                        }
+                                        onStartEdit={recurrence.startEdit}
+                                        onChange={recurrence.changeField}
+                                        onSave={recurrence.save}
+                                        onCancel={recurrence.cancelEdit}
+                                        loadingIterations={
+                                            recurrence.loadingIterations
+                                        }
+                                        nextIterations={
+                                            recurrence.nextIterations
+                                        }
+                                        canEdit={!task.recurring_parent_id}
+                                    />
+                                </div>
+
+                                <div className="space-y-6">
+                                    <TaskProjectCard
+                                        task={task}
+                                        projects={projects}
+                                        onProjectSelect={handleProjectSelection}
+                                        onProjectClear={handleClearProject}
+                                        onProjectCreate={handleProjectCreate}
+                                        getProjectLink={getProjectLink}
+                                    />
+
+                                    <TaskAreaCard
+                                        task={task}
+                                        areas={areas}
+                                        onAreaSelect={handleAreaSelection}
+                                        onAreaClear={handleClearArea}
+                                        getAreaLink={getAreaLink}
+                                    />
+
+                                    <TaskAssignedToCard
+                                        task={task}
+                                        onAssign={handleAssignPerson}
+                                    />
+
+                                    <TaskTagsCard
+                                        task={task}
+                                        availableTags={tags}
+                                        hasLoadedTags={hasLoadedTags}
+                                        isLoadingTags={isLoadingTags}
+                                        onUpdate={handleTagsUpdate}
+                                        onLoadTags={() =>
+                                            useStore
+                                                .getState()
+                                                .tagsStore.loadTags()
+                                        }
+                                        getTagLink={getTagLink}
+                                    />
+
+                                    <TaskDueDateCard
+                                        task={task}
+                                        isEditing={dates.isEditingDueDate}
+                                        editedDueDate={dates.editedDueDate}
+                                        onChangeDate={dates.setEditedDueDate}
+                                        onStartEdit={dates.startDueDateEdit}
+                                        onSave={dates.saveDueDate}
+                                        onCancel={dates.cancelDueDateEdit}
+                                    />
+
+                                    <TaskDeferUntilCard
+                                        task={task}
+                                        isEditing={dates.isEditingDeferUntil}
+                                        editedDeferUntil={
+                                            dates.editedDeferUntil
+                                        }
+                                        onChangeDateTime={
+                                            dates.setEditedDeferUntil
+                                        }
+                                        onStartEdit={dates.startDeferUntilEdit}
+                                        onSave={dates.saveDeferUntil}
+                                        onCancel={dates.cancelDeferUntilEdit}
+                                    />
+                                </div>
+                            </div>
+                        )}
+
+                        {activePill === 'attachments' && (
+                            <div className="grid grid-cols-1">
+                                <TaskAttachmentsCard
+                                    taskUid={task.uid}
+                                    onAttachmentsCountChange={
+                                        setAttachmentCount
+                                    }
+                                />
+                            </div>
+                        )}
+
+                        {activePill === 'activity' && (
+                            <div className="rounded-lg shadow-sm bg-white dark:bg-gray-900 border-2 border-gray-50 dark:border-gray-800 p-6">
+                                <TaskTimeline
+                                    taskUid={task.uid}
+                                    refreshKey={timelineRefreshKey}
+                                />
+                            </div>
+                        )}
+                    </div>
+
+                    {isConfirmDialogOpen && taskToDelete && (
+                        <ConfirmDialog
+                            title={t('task.deleteConfirmTitle', 'Delete Task')}
+                            message={t(
+                                'task.deleteConfirmMessage',
+                                'Are you sure you want to delete this task? This action cannot be undone.'
+                            )}
+                            onConfirm={handleDeleteConfirm}
+                            onCancel={handleCloseDeleteDialog}
+                        />
+                    )}
+                </div>
             </div>
-        </div>
+        </TaskDetailsProvider>
     );
 };
 
