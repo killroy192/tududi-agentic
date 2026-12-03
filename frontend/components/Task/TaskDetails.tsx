@@ -24,6 +24,7 @@ import {
     TaskDeferUntilCard,
     TaskDetailsAttachments,
     TaskDetailsPeople,
+    TaskDetailsAI,
 } from './TaskDetails/';
 import {
     getAreaLink,
@@ -39,7 +40,7 @@ import { useTaskMutation } from './TaskDetails/hooks/useTaskMutation';
 import { useTaskSubtasks } from './TaskDetails/hooks/useTaskSubtasks';
 import { useTaskRecurrence } from './TaskDetails/hooks/useTaskRecurrence';
 import { useTaskDateEditing } from './TaskDetails/hooks/useTaskDateEditing';
-import TaskAIInsights, { TaskAIInsightsHandle } from '../AI/TaskAIInsights';
+import type { TaskAIInsightsHandle } from '../AI/TaskAIInsights';
 
 const TaskDetails: React.FC = () => {
     const { uid } = useParams<{ uid: string }>();
@@ -271,21 +272,10 @@ const TaskDetails: React.FC = () => {
                         autoEditTitle={isNewTask}
                     />
 
-                    {aiAssistantEnabled && (
-                        <div className="mb-4 mt-6">
-                            <TaskAIInsights
-                                ref={aiInsightsRef}
-                                task={task}
-                                project={
-                                    projects.find(
-                                        (project) =>
-                                            project.id === task.project_id
-                                    ) || null
-                                }
-                                onActiveChange={setAiInsightsActive}
-                            />
-                        </div>
-                    )}
+                    <TaskDetailsAI
+                        ref={aiInsightsRef}
+                        onActiveChange={setAiInsightsActive}
+                    />
 
                     <div className="mb-6 mt-6">
                         {activePill === 'overview' && (

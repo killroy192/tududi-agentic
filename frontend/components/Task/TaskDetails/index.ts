@@ -10,3 +10,4 @@ export { default as TaskDeferUntilCard } from './TaskDeferUntilCard';
 export { default as TaskDetailsAttachments } from './TaskDetailsAttachments';
 export { default as TaskAreaCard } from './TaskAreaCard';
 export { default as TaskDetailsPeople } from './TaskDetailsPeople';
+export { default as TaskDetailsAI } from './TaskDetailsAI';
